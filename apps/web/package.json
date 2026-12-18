@@ -41,7 +41,7 @@
     "react-dom": "~19.3"
   },
   "devDependencies": {
-    "@axe-core/playwright": "~4.14",
+    "@axe-core/playwright": "~4.14.1",
     "@playwright/test": "~1.64",
     "@types/react": "~19.3",
     "@types/react-dom": "~19.3",
