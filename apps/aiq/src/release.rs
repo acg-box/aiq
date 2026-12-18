@@ -1,24 +1,20 @@
 //! Self-contained release validation and source reconstruction.
 
-#[cfg(not(target_os = "macos"))]
-use std::env;
-#[cfg(unix)]
-use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
-use std::process;
+#[cfg(not(target_os = "macos"))] use std::env;
+#[cfg(unix)] use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::{
 	ffi::OsStr,
 	fs::{self, File, OpenOptions},
 	io::{Read as _, Write as _},
 	path::{Path, PathBuf},
-	process::{Command, Output},
+	process::{self, Command, Output},
 	sync::atomic::{AtomicU64, Ordering},
 };
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{Error, Result, ResultContext, config, schedule::ScheduledSlot};
-use crate::managed_fs;
+use crate::{Error, Result, ResultContext, config, managed_fs, schedule::ScheduledSlot};
 
 /// Release manifest schema identifier.
 pub const RELEASE_MANIFEST_SCHEMA: &str = "aiq.observation-release.v1";
@@ -914,12 +910,10 @@ fn command_failure(output: &Output, label: &str) -> Error {
 
 #[cfg(test)]
 mod tests {
-	use std::env;
-	#[cfg(unix)]
-	use std::os;
-	#[cfg(unix)]
-	use std::os::unix::fs::PermissionsExt as _;
+	#[cfg(unix)] use std::os;
+	#[cfg(unix)] use std::os::unix::fs::PermissionsExt as _;
 	use std::{
+		env,
 		ffi::OsStr,
 		fs,
 		path::{Path, PathBuf},
@@ -927,14 +921,16 @@ mod tests {
 		sync::atomic::{AtomicU64, Ordering},
 	};
 
-	use crate::release::{
-		self, BUILD_RECEIPT_PATH, BuildReceipt, CALIBRATION_ADMISSION_PATH, CAPABILITIES_PATH,
-		CODEX_HOST_PATH, CODEX_PATH, COMMITMENT_PATH, CORPUS_SOURCE_SNAPSHOT_PATH,
-		ENVIRONMENT_GENERATOR_PATH, MANIFEST_PATH, PRODUCTION_REFERENCE_PATH,
-		RELEASE_MANIFEST_SCHEMA, REQUIRED_RELEASE_DIRECTORIES, RUNNER_PATH, Release,
-		ReleaseManifest, SCHEDULE_PATH, SEAL_RECEIPT_PATH, SOURCE_BUNDLE_PATH, VERIFIER_PATH,
+	use crate::{
+		release::{
+			self, BUILD_RECEIPT_PATH, BuildReceipt, CALIBRATION_ADMISSION_PATH, CAPABILITIES_PATH,
+			CODEX_HOST_PATH, CODEX_PATH, COMMITMENT_PATH, CORPUS_SOURCE_SNAPSHOT_PATH,
+			ENVIRONMENT_GENERATOR_PATH, MANIFEST_PATH, PRODUCTION_REFERENCE_PATH,
+			RELEASE_MANIFEST_SCHEMA, REQUIRED_RELEASE_DIRECTORIES, RUNNER_PATH, Release,
+			ReleaseManifest, SCHEDULE_PATH, SEAL_RECEIPT_PATH, SOURCE_BUNDLE_PATH, VERIFIER_PATH,
+		},
+		schedule,
 	};
-	use crate::schedule;
 
 	static NEXT_RELEASE_FIXTURE: AtomicU64 = AtomicU64::new(0);
 
@@ -943,7 +939,6 @@ mod tests {
 		release: PathBuf,
 		manifest_digest: String,
 	}
-
 	impl Drop for ReleaseFixture {
 		fn drop(&mut self) {
 			let _ = fs::remove_dir_all(&self.root);

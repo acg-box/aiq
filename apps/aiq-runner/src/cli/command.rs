@@ -546,7 +546,8 @@ pub(super) enum Command {
 		/// Environment variable containing a 32-byte Ed25519 secret as hexadecimal.
 		#[arg(long, default_value = "AIQ_RUNNER_SIGNING_KEY")]
 		signing_key_env: String,
-		/// Declared maximum concurrent task executions. Required when a real saved run predates this binding.
+		/// Declared maximum concurrent task executions. Required when a real saved run predates
+		/// this binding.
 		#[arg(long)]
 		execution_concurrency: Option<usize>,
 		/// Directory of public-example candidate task JSON files.

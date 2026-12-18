@@ -1,9 +1,12 @@
 //! Auxiliary Speed publication owner.
 
-use crate::workflow::{self, CaptureKind, CommandStep, PublicationOwner, SlotPaths, StepSecrets};
 use crate::{
-	Error, Result, config::Configuration, credentials::RuntimeSecrets, release::ReleasePaths,
+	Error, Result,
+	config::Configuration,
+	credentials::RuntimeSecrets,
+	release::ReleasePaths,
 	schedule::ScheduledSlot,
+	workflow::{self, CaptureKind, CommandStep, PublicationOwner, SlotPaths, StepSecrets},
 };
 
 pub(super) const DISPATCH_WINDOW_MILLISECONDS: i64 = 12 * 60 * 60 * 1_000;

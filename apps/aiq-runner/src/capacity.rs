@@ -7,12 +7,11 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::task::MAX_PARALLEL_EXTERNAL_EVALUATORS;
 use crate::{
 	model::{MODEL_MATRIX, ModelConfig},
 	protocol,
 	runner::MAX_RUN_JOBS,
-	task::TaskDefinition,
+	task::{MAX_PARALLEL_EXTERNAL_EVALUATORS, TaskDefinition},
 };
 
 /// Direct capacity estimate schema version.

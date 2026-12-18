@@ -6,29 +6,22 @@ mod speed;
 /// Protected runtime secret names.
 pub use crate::credentials::PROTECTED_SECRETS;
 
-use std::fs::Permissions;
-use std::io::ErrorKind;
-#[cfg(unix)]
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-use std::process;
-#[cfg(target_os = "macos")]
-use std::process::Command;
-use std::thread::ScopedJoinHandle;
+#[cfg(unix)] use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+#[cfg(target_os = "macos")] use std::process::Command;
 use std::{
 	collections::BTreeMap,
 	env,
 	ffi::{OsStr, OsString},
-	fs::{self, File, OpenOptions},
-	io::Write,
+	fs::{self, File, OpenOptions, Permissions},
+	io::{ErrorKind, Write},
 	path::{Path, PathBuf},
-	process::{Output, Stdio},
-	thread,
+	process::{self, Output, Stdio},
+	thread::{self, ScopedJoinHandle},
 	time::{SystemTime, UNIX_EPOCH},
 };
 
 use jiff::Timestamp;
-#[cfg(unix)]
-use libc::O_NOFOLLOW;
+#[cfg(unix)] use libc::O_NOFOLLOW;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -38,11 +31,11 @@ use crate::{
 	config::Configuration,
 	credentials::RuntimeSecrets,
 	lock::ProcessLock,
+	managed_fs,
 	release::{Release, ReleasePaths},
 	schedule::{self, ScheduledSlot, SurroundingSlots},
 	supervisor,
 };
-use crate::managed_fs;
 
 const STATUS_SCHEMA: &str = "aiq.continuous-observation-status.v3";
 #[cfg(test)]
@@ -948,9 +941,8 @@ fn existing_step_output_is_complete(step: &CommandStep, paths: &SlotPaths) -> Re
 	if let Some(kind) = step.capture {
 		return match kind {
 			CaptureKind::Submission => submission_receipt_is_complete(&step.output),
-			CaptureKind::Verifier => {
-				verifier_receipt_is_complete(&step.output, &paths.official.package)
-			},
+			CaptureKind::Verifier =>
+				verifier_receipt_is_complete(&step.output, &paths.official.package),
 		};
 	}
 
@@ -1355,19 +1347,15 @@ fn initialize_publication_statuses(paths: &SlotPaths, slot: &ScheduledSlot) -> R
 		}
 
 		let (phase, detail) = match owner {
-			PublicationOwner::Speed if speed::is_published(paths)? => {
-				("published", "Speed evidence published")
-			},
-			PublicationOwner::Speed if existing_regular_file(&paths.speed.batch)? => {
-				("pending", "Speed submission is ready to resume")
-			},
+			PublicationOwner::Speed if speed::is_published(paths)? =>
+				("published", "Speed evidence published"),
+			PublicationOwner::Speed if existing_regular_file(&paths.speed.batch)? =>
+				("pending", "Speed submission is ready to resume"),
 			PublicationOwner::Speed => ("pending", "Speed publication is pending"),
-			PublicationOwner::Official if official::is_published(paths)? => {
-				("published", "Official evidence published")
-			},
-			PublicationOwner::Official if official::run_is_complete(&paths.official.run)? => {
-				("pending", "Official publication is ready to resume")
-			},
+			PublicationOwner::Official if official::is_published(paths)? =>
+				("published", "Official evidence published"),
+			PublicationOwner::Official if official::run_is_complete(&paths.official.run)? =>
+				("pending", "Official publication is ready to resume"),
 			PublicationOwner::Official => ("pending", "Official publication is pending"),
 		};
 
@@ -1723,27 +1711,26 @@ fn safe_detail(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-	use std::process;
 	use std::{
 		collections::BTreeSet,
 		env,
 		ffi::{OsStr, OsString},
 		fs,
 		path::{Path, PathBuf},
+		process,
 	};
 
 	use crate::{
 		config::{CONFIG_SCHEMA, Configuration},
 		credentials::RuntimeSecrets,
 		lock::ProcessLock,
+		managed_fs,
 		release::ReleasePaths,
 		schedule::{self},
 		workflow::{
 			self, CommandStep, PROTECTED_SECRETS, RetainedStatus, StepSecrets, official, speed,
 		},
 	};
-	use crate::managed_fs;
-
 
 	fn parent_environment() -> Vec<(OsString, OsString)> {
 		let mut values = vec![

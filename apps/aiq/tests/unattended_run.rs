@@ -2,8 +2,8 @@
 
 #![cfg(unix)]
 
-use std::env;
 use std::{
+	env,
 	fs::{self, Permissions},
 	os::unix::fs::PermissionsExt as _,
 	path::{Path, PathBuf},

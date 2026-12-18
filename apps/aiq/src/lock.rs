@@ -1,19 +1,12 @@
-#[cfg(unix)]
-use std::os::{fd::AsRawFd, unix::fs::OpenOptionsExt as _};
-use std::process;
+#[cfg(unix)] use std::os::unix::fs::OpenOptionsExt as _;
 use std::{
-	fs::{self, File, OpenOptions},
+	fs::{self, File, OpenOptions, TryLockError},
 	io::{Seek as _, SeekFrom, Write as _},
 	path::Path,
+	process,
 };
 
-use libc::EAGAIN;
-use libc::EWOULDBLOCK;
-use libc::LOCK_EX;
-use libc::LOCK_NB;
-use libc::LOCK_UN;
-
-use crate::{Result, ResultContext};
+use crate::{Error, Result, ResultContext};
 
 pub struct ProcessLock {
 	file: File,
@@ -33,8 +26,12 @@ impl ProcessLock {
 		let mut file =
 			options.open(&path).context(format!("cannot open lock {}", path.display()))?;
 
-		if !lock_nonblocking(&file)? {
-			return Ok(None);
+		match file.try_lock() {
+			Ok(()) => {},
+			Err(TryLockError::WouldBlock) => return Ok(None),
+			Err(TryLockError::Error(error)) => {
+				return Err(Error::new(format!("cannot acquire active lock: {error}")));
+			},
 		}
 
 		file.set_len(0).context("cannot reset process lock")?;
@@ -50,41 +47,13 @@ impl ProcessLock {
 
 impl Drop for ProcessLock {
 	fn drop(&mut self) {
-		#[cfg(unix)]
-		{
-			// SAFETY: `self.file` still owns a valid descriptor while `drop` runs.
-			let _ = unsafe { libc::flock(self.file.as_raw_fd(), LOCK_UN) };
-		}
+		let _ = self.file.unlock();
 	}
-}
-
-#[cfg(unix)]
-fn lock_nonblocking(file: &File) -> Result<bool> {
-	// SAFETY: `file` owns a valid descriptor for the duration of the call.
-	let result = unsafe { libc::flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) };
-
-	if result == 0 {
-		return Ok(true);
-	}
-
-	let error = std::io::Error::last_os_error();
-
-	if error.raw_os_error() == Some(EWOULDBLOCK) || error.raw_os_error() == Some(EAGAIN) {
-		return Ok(false);
-	}
-
-	Err(crate::Error::new(format!("cannot acquire active lock: {error}")))
-}
-
-#[cfg(not(unix))]
-fn lock_nonblocking(_file: &File) -> Result<bool> {
-	Ok(true)
 }
 
 #[cfg(test)]
 mod tests {
-	use std::process;
-	use std::{env, fs};
+	use std::{env, fs, process};
 
 	use crate::lock::ProcessLock;
 

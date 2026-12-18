@@ -10,8 +10,7 @@ pub use evaluator::{
 	MAX_PARALLEL_EXTERNAL_EVALUATORS, NormalizedToolEvidence,
 };
 
-#[cfg(unix)]
-use std::os::unix::fs::MetadataExt;
+#[cfg(unix)] use std::os::unix::fs::MetadataExt;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	fs, iter,
@@ -513,7 +512,7 @@ impl TaskDefinition {
 					));
 				}
 			},
-			(Visibility::Hidden, Some(evaluator)) => {
+			(Visibility::Hidden, Some(evaluator)) =>
 				if evaluator.kind == "exact_match" {
 					issues.push(ValidationIssue::field(
 						"evaluator.kind",
@@ -540,8 +539,7 @@ impl TaskDefinition {
 						"missing_external_evaluator",
 						"production evaluator kinds require a controlled executable binding",
 					));
-				}
-			},
+				},
 		}
 	}
 }
@@ -959,10 +957,9 @@ fn parse_task(
 
 #[cfg(test)]
 mod tests {
-	use std::env;
 	use std::{
 		collections::BTreeMap,
-		fs,
+		env, fs,
 		path::PathBuf,
 		process, slice,
 		time::{SystemTime, UNIX_EPOCH},

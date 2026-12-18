@@ -1,25 +1,20 @@
 //! Isolated verification evidence for signed, non-Official calibration runs.
 
-use std::iter;
 use std::{
 	collections::BTreeSet,
 	error::Error,
 	fmt::{Display, Formatter},
+	iter,
 };
 
 use ed25519_dalek::{Signature, Verifier as _, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::ArtifactReference;
-use crate::runner::TaskResult;
-use crate::runner::{self, MAX_RUN_JOBS};
-use crate::scoring::{
-	AIQ_BENCHMARK_VERSION, AIQ_SCORING_VERSION, AIQ_TASK_SET_ID, AIQ_TASK_SET_VERSION,
-	FrozenCalibrationBankV2, OfficialCalibrationDiagnostic, OfficialCalibrationPolicy,
-};
 use crate::{
-	adapter::{CapabilityValidationStatus, ConfigurationProbeStatus, ProbeStatus},
+	adapter::{
+		ArtifactReference, CapabilityValidationStatus, ConfigurationProbeStatus, ProbeStatus,
+	},
 	benchmark_qualification::{
 		self, CANDIDATE_QUALIFICATION_MODEL_MATRIX, CandidateQualificationProjection,
 	},
@@ -32,8 +27,14 @@ use crate::{
 	},
 	protocol::{self, NodeIdentity, TrustTier},
 	run_validation,
-	runner::{CalibrationRunRecord, FailureKind, ProviderTokenUsage},
-	scoring::{self, CalibrationScoreReport, FalseOnly, ScoreContext, ScoreOptions},
+	runner::{
+		self, CalibrationRunRecord, FailureKind, MAX_RUN_JOBS, ProviderTokenUsage, TaskResult,
+	},
+	scoring::{
+		self, AIQ_BENCHMARK_VERSION, AIQ_SCORING_VERSION, AIQ_TASK_SET_ID, AIQ_TASK_SET_VERSION,
+		CalibrationScoreReport, FalseOnly, FrozenCalibrationBankV2, OfficialCalibrationDiagnostic,
+		OfficialCalibrationPolicy, ScoreContext, ScoreOptions,
+	},
 	submission,
 	task::TaskDefinition,
 };
@@ -393,7 +394,8 @@ impl CalibrationVerifiedStageV1 {
 					|| self.qualification_projection.is_none()
 			} else {
 				self.qualification_projection.is_some()
-			} || self.started_unix_ms > self.finished_unix_ms
+			}
+			|| self.started_unix_ms > self.finished_unix_ms
 			|| [self.scheduled_unix_ms, self.started_unix_ms, self.finished_unix_ms]
 				.into_iter()
 				.any(|value| value > MAX_JCS_SAFE_INTEGER)
@@ -1724,9 +1726,8 @@ fn verify_calibration_run_inner(
 		CalibrationVerificationMode::CandidateQualification => {
 			stage.verify_candidate_qualification()?;
 		},
-		CalibrationVerificationMode::Current | CalibrationVerificationMode::PromotedSource1_0_7 => {
-			stage.verify()?
-		},
+		CalibrationVerificationMode::Current | CalibrationVerificationMode::PromotedSource1_0_7 =>
+			stage.verify()?,
 	}
 
 	Ok(stage)
@@ -1798,15 +1799,12 @@ fn validate_calibration_run_identity(
 	mode: CalibrationVerificationMode,
 ) -> Result<(), CalibrationVerificationError> {
 	let validation = match mode {
-		CalibrationVerificationMode::Current => {
-			run_validation::validate_calibration_run_record_with_tasks(run, tasks)
-		},
-		CalibrationVerificationMode::PromotedSource1_0_7 => {
-			run_validation::validate_calibration_source_1_0_7_with_tasks(run, tasks)
-		},
-		CalibrationVerificationMode::CandidateQualification => {
-			run_validation::validate_candidate_qualification_calibration_with_tasks(run, tasks)
-		},
+		CalibrationVerificationMode::Current =>
+			run_validation::validate_calibration_run_record_with_tasks(run, tasks),
+		CalibrationVerificationMode::PromotedSource1_0_7 =>
+			run_validation::validate_calibration_source_1_0_7_with_tasks(run, tasks),
+		CalibrationVerificationMode::CandidateQualification =>
+			run_validation::validate_candidate_qualification_calibration_with_tasks(run, tasks),
 	};
 
 	validation.map_err(|error| CalibrationVerificationError::new(error.to_string()))
@@ -1926,9 +1924,8 @@ fn estimate_cost(
 		});
 
 	match estimate {
-		Some(estimate) if estimate <= MAX_JCS_SAFE_INTEGER => {
-			(Some(estimate), CostEstimateStatus::Estimated)
-		},
+		Some(estimate) if estimate <= MAX_JCS_SAFE_INTEGER =>
+			(Some(estimate), CostEstimateStatus::Estimated),
 		_ => (None, CostEstimateStatus::UnavailableInvalidUsage),
 	}
 }
@@ -2138,9 +2135,8 @@ fn validate_metadata(
 			CANDIDATE_TASK_SET_VERSION,
 			format!("{}@{}", AIQ_TASK_SET_ID, candidate_catalog::CANDIDATE_TASK_SET_VERSION),
 		),
-		CalibrationVerificationMode::Current | CalibrationVerificationMode::PromotedSource1_0_7 => {
-			(AIQ_TASK_SET_VERSION, AIQ_BENCHMARK_VERSION.to_owned())
-		},
+		CalibrationVerificationMode::Current | CalibrationVerificationMode::PromotedSource1_0_7 =>
+			(AIQ_TASK_SET_VERSION, AIQ_BENCHMARK_VERSION.to_owned()),
 	};
 
 	if metadata.synthetic_test
@@ -2209,10 +2205,10 @@ fn is_identifier(value: &str, maximum_bytes: usize) -> bool {
 mod tests {
 	use std::{fs, path::PathBuf, slice};
 
-	use crate::calibration_verification::{
-		self, ApiEquivalentPricingModel, CostEstimateStatus, MAX_JCS_SAFE_INTEGER,
-	};
 	use crate::{
+		calibration_verification::{
+			self, ApiEquivalentPricingModel, CostEstimateStatus, MAX_JCS_SAFE_INTEGER,
+		},
 		model::MODEL_MATRIX,
 		protocol::SigningIdentity,
 		runner::{self, FailureKind, ProviderTokenUsage, ResultFailure},

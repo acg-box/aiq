@@ -2,8 +2,7 @@
 
 #[cfg(all(test, unix))]
 mod tests {
-	#[cfg(unix)]
-	use std::os::unix::fs::PermissionsExt as _;
+	#[cfg(unix)] use std::os::unix::fs::PermissionsExt as _;
 
 	use std::slice;
 
@@ -1825,9 +1824,7 @@ printf '%s\n' '{"schema_version":"aiq.evaluator-result.v3","outcome":"incorrect"
 	}
 }
 
-#[cfg(unix)]
-use std::os::unix::fs::PermissionsExt as _;
-use std::thread::{self, Builder};
+#[cfg(unix)] use std::os::unix::fs::PermissionsExt as _;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	fs,
@@ -1835,6 +1832,7 @@ use std::{
 	path::{Path, PathBuf},
 	str,
 	sync::Mutex,
+	thread::{self, Builder},
 };
 
 use sha2::{Digest, Sha256};
@@ -2330,11 +2328,10 @@ where
 
 		match output {
 			Ok(output) => scheduler.outputs[index] = Some(output),
-			Err(error) => {
+			Err(error) =>
 				if scheduler.failure.as_ref().is_none_or(|(failed, _)| index < *failed) {
 					scheduler.failure = Some((index, error));
-				}
-			},
+				},
 		}
 	}
 }
@@ -2627,11 +2624,10 @@ where
 
 		match result {
 			Ok(output) => scheduler.outputs[index] = Some(output),
-			Err(error) => {
+			Err(error) =>
 				if scheduler.failure.as_ref().is_none_or(|(failed, _)| index < *failed) {
 					scheduler.failure = Some((index, error));
-				}
-			},
+				},
 		}
 	}
 }
@@ -3298,15 +3294,13 @@ fn evaluate_candidate(
 
 fn controlled_evaluator_replay_error(kind: EvaluationErrorKind) -> WorkerError {
 	match kind {
-		EvaluationErrorKind::Execution => {
-			WorkerError::transient("controlled evaluator replay failed")
-		},
-		EvaluationErrorKind::InvalidOutput | EvaluationErrorKind::OutputTooLarge => {
+		EvaluationErrorKind::Execution =>
+			WorkerError::transient("controlled evaluator replay failed"),
+		EvaluationErrorKind::InvalidOutput | EvaluationErrorKind::OutputTooLarge =>
 			WorkerError::terminal(
 				ReasonCode::EvaluatorReplayMismatch,
 				"controlled evaluator replay output was invalid",
-			)
-		},
+			),
 		EvaluationErrorKind::Configuration => WorkerError::terminal(
 			ReasonCode::InvalidRunProvenance,
 			"controlled evaluator binding is invalid",
@@ -3396,7 +3390,8 @@ where
 				| "final-response.txt"
 				| "workspace-manifest.json"
 				| "workspace-snapshot.json"
-		) || reference.uri != format!("aiq-artifact://sha256/{digest}/{}", reference.kind)
+		)
+		|| reference.uri != format!("aiq-artifact://sha256/{digest}/{}", reference.kind)
 		|| reference.bytes == 0
 		|| reference.bytes > MAX_ARTIFACT_BYTES as u64
 	{

@@ -2,27 +2,28 @@
 
 #![cfg(unix)]
 
-use std::ffi::OsStr;
-use std::os::unix::process::CommandExt as _;
 use std::{
-	env, fs,
+	env,
+	ffi::OsStr,
+	fs,
 	io::Error,
+	os::unix::process::CommandExt as _,
 	path::{Path, PathBuf},
 	process::{self, Command, Stdio},
 	thread,
 	time::{Duration, Instant},
 };
 
-use aiq as _;
 use clap as _;
 use hex as _;
 use jiff as _;
-use libc::EPERM;
-use libc::pid_t;
+use libc::{EPERM, pid_t};
 use serde as _;
 use serde_json as _;
 use sha2 as _;
 use ureq as _;
+
+use aiq as _;
 
 const INTERNAL_SUPERVISOR_ENV: &str = "AIQ_INTERNAL_PROCESS_SUPERVISOR_V1";
 const PARENT_FIXTURE: &str = "AIQ_TEST_PARENT_DEATH_FIXTURE_V1";

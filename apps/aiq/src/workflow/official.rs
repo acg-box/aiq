@@ -4,14 +4,17 @@ use std::{collections::BTreeMap, fs, path::Path};
 
 use serde_json::Value;
 
-use crate::workflow::{
-	self, CommandStep, OFFICIAL_DISPATCH_GRACE_MILLISECONDS, OFFICIAL_RESULT_COUNT,
-	OFFICIAL_RUN_SCHEMA, PaidWorkRecoveryState, PublicationOwner, REQUIRED_OFFICIAL_JOBS,
-	SlotPaths,
-};
 use crate::{
-	Error, Result, ResultContext, config::Configuration, credentials::RuntimeSecrets,
-	release::Release, schedule::ScheduledSlot,
+	Error, Result, ResultContext,
+	config::Configuration,
+	credentials::RuntimeSecrets,
+	release::Release,
+	schedule::ScheduledSlot,
+	workflow::{
+		self, CommandStep, OFFICIAL_DISPATCH_GRACE_MILLISECONDS, OFFICIAL_RESULT_COUNT,
+		OFFICIAL_RUN_SCHEMA, PaidWorkRecoveryState, PublicationOwner, REQUIRED_OFFICIAL_JOBS,
+		SlotPaths,
+	},
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -359,12 +362,10 @@ fn run_inner(
 	}
 
 	let summary = match dispatch {
-		Dispatch::StartModel => {
-			run_model(configuration, release, paths, slot, &target_source, secrets)?
-		},
-		Dispatch::ResumeAfterModel => {
-			run_after_model(configuration, release, paths, slot, &target_source, secrets)?
-		},
+		Dispatch::StartModel =>
+			run_model(configuration, release, paths, slot, &target_source, secrets)?,
+		Dispatch::ResumeAfterModel =>
+			run_after_model(configuration, release, paths, slot, &target_source, secrets)?,
 		Dispatch::Complete => return Ok(Completion::Published),
 		Dispatch::Close => return Ok(Completion::MissedWindow),
 	};

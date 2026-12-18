@@ -3,25 +3,22 @@
 mod gateway;
 mod replay;
 
-use std::collections::BTreeMap;
-use std::ops::Range;
-#[cfg(unix)]
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
-use std::str;
-#[cfg(test)]
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread::{self, Builder};
+#[cfg(unix)] use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+#[cfg(test)] use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{
-	collections::BTreeSet,
+	collections::{BTreeMap, BTreeSet},
 	env,
 	error::Error,
 	ffi::OsString,
 	fmt::{Debug, Display, Formatter},
 	fs::{self, OpenOptions},
 	io::{Read, Write},
+	ops::Range,
 	path::{Path, PathBuf},
 	process::{self, Command},
+	str,
 	sync::{Condvar, Mutex},
+	thread::{self, Builder},
 	time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -31,8 +28,10 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::gateway::{HttpResponse, Transport, UreqTransport};
-use crate::replay::PRODUCTION_REPLAY_SCOPE;
+use crate::{
+	gateway::{HttpResponse, Transport, UreqTransport},
+	replay::PRODUCTION_REPLAY_SCOPE,
+};
 use aiq_runner::{
 	benchmark_qualification::{
 		self, BenchmarkQualificationArtifact, BenchmarkQualificationManifest,
@@ -361,12 +360,10 @@ impl WorkerError {
 
 	fn operator_diagnostic(&self) -> OperatorDiagnostic {
 		match self.kind {
-			ErrorKind::Configuration => {
-				operator_diagnostic_for_message(OperatorErrorClass::Configuration, &self.message)
-			},
-			ErrorKind::Transient => {
-				operator_diagnostic_for_message(OperatorErrorClass::Transient, &self.message)
-			},
+			ErrorKind::Configuration =>
+				operator_diagnostic_for_message(OperatorErrorClass::Configuration, &self.message),
+			ErrorKind::Transient =>
+				operator_diagnostic_for_message(OperatorErrorClass::Transient, &self.message),
 			ErrorKind::Terminal(reason) => OperatorDiagnostic::bounded(
 				OperatorErrorClass::Terminal,
 				reason.as_str(),
@@ -1028,9 +1025,8 @@ where
 			)),
 			// Supabase can return 403 when a short-lived signed object URL expires or is
 			// temporarily invalid. Re-resolving obtains a fresh claim-bound URL.
-			403 | 408 | 409 | 429 | 500..=599 => {
-				Err(WorkerError::transient("resolved artifact object is unavailable"))
-			},
+			403 | 408 | 409 | 429 | 500..=599 =>
+				Err(WorkerError::transient("resolved artifact object is unavailable")),
 			_ => Err(WorkerError::terminal(
 				ReasonCode::ArtifactEvidenceUnavailable,
 				"resolved artifact object could not be read",
@@ -1306,9 +1302,8 @@ where
 		result: Result<PackageDisposition, WorkerError>,
 	) -> VerificationRecord {
 		let (disposition, reason_code, replay_scope, diagnostic, calibration) = match result {
-			Ok(PackageDisposition::Verified(scope, calibration)) => {
-				("verified", None, scope, None, calibration)
-			},
+			Ok(PackageDisposition::Verified(scope, calibration)) =>
+				("verified", None, scope, None, calibration),
 			Ok(PackageDisposition::Rejected(reason, calibration)) => (
 				"rejected",
 				Some(reason),
@@ -1731,15 +1726,12 @@ where
 				.map_err(|_| WorkerError::transient("claim lease heartbeat failed"))?;
 
 			match (result, heartbeat_result) {
-				(Ok(PackageDisposition::Verified(scope, calibration)), _) => {
-					Ok(PackageDisposition::Verified(scope, calibration))
-				},
-				(Ok(PackageDisposition::Rejected(reason, calibration)), _) => {
-					Ok(PackageDisposition::Rejected(reason, calibration))
-				},
-				(Ok(PackageDisposition::LeaseLost(scope)), _) => {
-					Ok(PackageDisposition::LeaseLost(scope))
-				},
+				(Ok(PackageDisposition::Verified(scope, calibration)), _) =>
+					Ok(PackageDisposition::Verified(scope, calibration)),
+				(Ok(PackageDisposition::Rejected(reason, calibration)), _) =>
+					Ok(PackageDisposition::Rejected(reason, calibration)),
+				(Ok(PackageDisposition::LeaseLost(scope)), _) =>
+					Ok(PackageDisposition::LeaseLost(scope)),
 				(_, Err(lease_error)) => Err(lease_error),
 				(result, Ok(())) => result,
 			}
@@ -2092,9 +2084,8 @@ impl ReasonCode {
 
 	fn operator_detail(self) -> &'static str {
 		match self {
-			Self::PackageIntegrityMismatch => {
-				"The package bytes do not match the queue commitment."
-			},
+			Self::PackageIntegrityMismatch =>
+				"The package bytes do not match the queue commitment.",
 			Self::InvalidPackageProtocol => "The package protocol is invalid.",
 			Self::InvalidPackageSignature => "The package signature or signer binding is invalid.",
 			Self::InvalidRunProvenance => "The run provenance does not match the verifier policy.",
@@ -2638,7 +2629,7 @@ fn prepare_calibration_verification_inner(
 	)?;
 	let metadata = calibration_metadata_for(&run, request.environment)?;
 	let verification = match mode {
-		CalibrationReplayMode::PromotedSource1_0_7 => {
+		CalibrationReplayMode::PromotedSource1_0_7 =>
 			calibration_verification::verify_and_attest_calibration_source_1_0_7(
 				request.signing_identity,
 				&run,
@@ -2647,9 +2638,8 @@ fn prepare_calibration_verification_inner(
 				&metadata,
 				&provider_usage,
 				request.observed_unix_ms,
-			)
-		},
-		CalibrationReplayMode::Current => {
+			),
+		CalibrationReplayMode::Current =>
 			calibration_verification::verify_and_attest_calibration_run(
 				request.signing_identity,
 				&run,
@@ -2658,9 +2648,8 @@ fn prepare_calibration_verification_inner(
 				&metadata,
 				&provider_usage,
 				request.observed_unix_ms,
-			)
-		},
-		CalibrationReplayMode::CandidateQualification => {
+			),
+		CalibrationReplayMode::CandidateQualification =>
 			calibration_verification::verify_and_attest_candidate_qualification_run(
 				request.signing_identity,
 				&run,
@@ -2669,8 +2658,7 @@ fn prepare_calibration_verification_inner(
 				&metadata,
 				&provider_usage,
 				request.observed_unix_ms,
-			)
-		},
+			),
 	};
 	let (stage, attestation) = verification.map_err(|error| {
 		WorkerError::terminal(
@@ -2705,15 +2693,12 @@ fn validated_calibration_source(
 	})?;
 	let tasks = selected_calibration_tasks(&run, request.tasks)?;
 	let validation = match mode {
-		CalibrationReplayMode::Current => {
-			run_validation::validate_calibration_run_record_with_tasks(&run, &tasks)
-		},
-		CalibrationReplayMode::PromotedSource1_0_7 => {
-			run_validation::validate_calibration_source_1_0_7_with_tasks(&run, &tasks)
-		},
-		CalibrationReplayMode::CandidateQualification => {
-			run_validation::validate_candidate_qualification_calibration_with_tasks(&run, &tasks)
-		},
+		CalibrationReplayMode::Current =>
+			run_validation::validate_calibration_run_record_with_tasks(&run, &tasks),
+		CalibrationReplayMode::PromotedSource1_0_7 =>
+			run_validation::validate_calibration_source_1_0_7_with_tasks(&run, &tasks),
+		CalibrationReplayMode::CandidateQualification =>
+			run_validation::validate_candidate_qualification_calibration_with_tasks(&run, &tasks),
 	};
 
 	validation.map_err(|_| {
@@ -2772,12 +2757,10 @@ fn verify_calibration_attestation_for_mode(
 	mode: CalibrationReplayMode,
 ) -> Result<(), WorkerError> {
 	let result = match mode {
-		CalibrationReplayMode::CandidateQualification => {
-			attestation.verify_candidate_qualification(stage, identity.node())
-		},
-		CalibrationReplayMode::Current | CalibrationReplayMode::PromotedSource1_0_7 => {
-			attestation.verify(stage, identity.node())
-		},
+		CalibrationReplayMode::CandidateQualification =>
+			attestation.verify_candidate_qualification(stage, identity.node()),
+		CalibrationReplayMode::Current | CalibrationReplayMode::PromotedSource1_0_7 =>
+			attestation.verify(stage, identity.node()),
 	};
 
 	result.map_err(|_| {
@@ -4837,9 +4820,7 @@ fn materialize_diagnostic_results(
 				&& source.evaluation == runner::EvaluationOutcome::NotEvaluated
 				&& source.task_score.is_none()
 				&& source.failure.is_some() =>
-			{
-				(diagnostic.evaluation, None, true)
-			},
+				(diagnostic.evaluation, None, true),
 			_ => {
 				return Err(WorkerError::terminal(
 					ReasonCode::EvaluatorReplayMismatch,
@@ -4931,72 +4912,55 @@ fn operator_diagnostic_for_message(class: OperatorErrorClass, message: &str) -> 
 		"HTTP response exceeds its byte limit" => Some(("http_response_too_large", message)),
 		"HTTP transport failed" => Some(("http_transport_failed", message)),
 		"artifact resolver is unavailable" => Some(("artifact_resolver_unavailable", message)),
-		"artifact resolver authorization failed" => {
-			Some(("artifact_resolver_authorization_failed", message))
-		},
+		"artifact resolver authorization failed" =>
+			Some(("artifact_resolver_authorization_failed", message)),
 		"artifact retry budget exhausted" => Some(("artifact_retry_budget_exhausted", message)),
 		"cannot clean claim replay directory" => Some(("claim_replay_cleanup_failed", message)),
 		"cannot create claim replay directory" => Some(("claim_replay_create_failed", message)),
-		"cannot restrict claim replay directory" => {
-			Some(("claim_replay_permissions_failed", message))
-		},
-		"claim acknowledgement is unavailable" => {
-			Some(("claim_acknowledgement_unavailable", message))
-		},
-		"claim acknowledgement returned an unknown status" => {
-			Some(("claim_acknowledgement_status_unknown", message))
-		},
+		"cannot restrict claim replay directory" =>
+			Some(("claim_replay_permissions_failed", message)),
+		"claim acknowledgement is unavailable" =>
+			Some(("claim_acknowledgement_unavailable", message)),
+		"claim acknowledgement returned an unknown status" =>
+			Some(("claim_acknowledgement_status_unknown", message)),
 		"claim gateway is unavailable" => Some(("claim_gateway_unavailable", message)),
 		"claim lease renewal is unavailable" => Some(("claim_lease_renewal_unavailable", message)),
-		"claim lease renewal returned a mismatched identity" => {
-			Some(("claim_lease_renewal_identity_mismatch", message))
-		},
-		"claim replay directory is unavailable" => {
-			Some(("claim_replay_directory_unavailable", message))
-		},
-		"fresh claim replay directory is unavailable" => {
-			Some(("fresh_claim_replay_directory_unavailable", message))
-		},
+		"claim lease renewal returned a mismatched identity" =>
+			Some(("claim_lease_renewal_identity_mismatch", message)),
+		"claim replay directory is unavailable" =>
+			Some(("claim_replay_directory_unavailable", message)),
+		"fresh claim replay directory is unavailable" =>
+			Some(("fresh_claim_replay_directory_unavailable", message)),
 		"private object could not be fetched" => Some(("private_object_fetch_failed", message)),
-		"private object storage is unavailable" => {
-			Some(("private_object_storage_unavailable", message))
-		},
+		"private object storage is unavailable" =>
+			Some(("private_object_storage_unavailable", message)),
 		"rejection gateway is unavailable" => Some(("rejection_gateway_unavailable", message)),
-		"resolved artifact object is unavailable" => {
-			Some(("resolved_artifact_unavailable", message))
-		},
+		"resolved artifact object is unavailable" =>
+			Some(("resolved_artifact_unavailable", message)),
 		"retry budget exhausted" => Some(("retry_budget_exhausted", message)),
-		"verification gateway is unavailable" => {
-			Some(("verification_gateway_unavailable", message))
-		},
-		"claim gateway returned an invalid claim contract" => {
-			Some(("claim_contract_invalid", message))
-		},
+		"verification gateway is unavailable" =>
+			Some(("verification_gateway_unavailable", message)),
+		"claim gateway returned an invalid claim contract" =>
+			Some(("claim_contract_invalid", message)),
 		"claim replay identity is unsafe" => Some(("claim_replay_identity_unsafe", message)),
 		"controlled task source is required" => Some(("controlled_task_source_missing", message)),
-		"external tasks require --evaluator-runtime" => {
-			Some(("evaluator_runtime_missing", message))
-		},
+		"external tasks require --evaluator-runtime" =>
+			Some(("evaluator_runtime_missing", message)),
 		"controlled evaluator replay failed" => Some(("evaluator_replay_failed", message)),
-		UNCONFIRMED_EVALUATOR_REPLAY_MISMATCH => {
-			Some(("evaluator_replay_mismatch_unconfirmed", message))
-		},
-		"production replay lacks an evaluator runtime" => {
-			Some(("production_evaluator_runtime_missing", message))
-		},
-		"production verifier requires --codex-toolchain-root" => {
-			Some(("codex_toolchain_root_missing", message))
-		},
-		"production verifier requires --evaluator-runtime" => {
-			Some(("production_evaluator_runtime_missing", message))
-		},
+		UNCONFIRMED_EVALUATOR_REPLAY_MISMATCH =>
+			Some(("evaluator_replay_mismatch_unconfirmed", message)),
+		"production replay lacks an evaluator runtime" =>
+			Some(("production_evaluator_runtime_missing", message)),
+		"production verifier requires --codex-toolchain-root" =>
+			Some(("codex_toolchain_root_missing", message)),
+		"production verifier requires --evaluator-runtime" =>
+			Some(("production_evaluator_runtime_missing", message)),
 		"system clock exceeds the supported range" => Some(("system_clock_out_of_range", message)),
 		"system clock is before the Unix epoch" => Some(("system_clock_before_epoch", message)),
 		"timestamp exceeds the supported range" => Some(("timestamp_out_of_range", message)),
 		"verifier environment is invalid" => Some(("verifier_environment_invalid", message)),
-		"verifier environment provenance is invalid" => {
-			Some(("verifier_environment_provenance_invalid", message))
-		},
+		"verifier environment provenance is invalid" =>
+			Some(("verifier_environment_provenance_invalid", message)),
 		_ => None,
 	};
 
@@ -5038,13 +5002,12 @@ fn serialize_prepared_verification(
 	prepared: &PreparedVerification,
 ) -> Result<Vec<u8>, WorkerError> {
 	match &prepared.evidence {
-		PreparedEvidence::Official { stage, attestation } => {
+		PreparedEvidence::Official { stage, attestation } =>
 			serialize_verification_request(&VerificationRequest {
 				claim: claim.into(),
 				stage,
 				attestation,
-			})
-		},
+			}),
 		PreparedEvidence::Calibration { stage, attestation } => {
 			let body = serde_json::to_vec(&CalibrationVerificationRequest {
 				claim: claim.into(),
@@ -5062,16 +5025,15 @@ fn serialize_prepared_verification(
 
 fn verification_response_matches(body: &[u8], prepared: &PreparedVerification) -> bool {
 	match &prepared.evidence {
-		PreparedEvidence::Official { .. } => {
+		PreparedEvidence::Official { .. } =>
 			parse_json::<VerificationGatewayResponse>(body, "verification response").is_ok_and(
 				|status| {
 					status.status == prepared.expected_gateway_status()
 						&& status.matrix_batch_id == prepared.run_id()
 						&& status.package_sha256 == prepared.package_sha256()
 				},
-			)
-		},
-		PreparedEvidence::Calibration { .. } => {
+			),
+		PreparedEvidence::Calibration { .. } =>
 			parse_json::<CalibrationVerificationGatewayResponse>(
 				body,
 				"calibration verification response",
@@ -5082,8 +5044,7 @@ fn verification_response_matches(body: &[u8], prepared: &PreparedVerification) -
 					&& status.package_sha256 == prepared.package_sha256()
 					&& !status.official_eligible
 					&& !status.ranking_eligible
-			})
-		},
+			}),
 	}
 }
 
@@ -5499,8 +5460,6 @@ fn utc_components(seconds: u64) -> Result<(i64, i64, i64, u64, u64, u64), Worker
 
 #[cfg(test)]
 mod tests {
-	use std::mem;
-	use std::panic;
 	#[cfg(unix)]
 	use std::{
 		collections::{BTreeSet, VecDeque},
@@ -5516,6 +5475,7 @@ mod tests {
 		thread,
 		time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 	};
+	use std::{mem, panic};
 
 	use clap::Parser;
 	use ed25519_dalek::{Signer as _, SigningKey};
@@ -5532,12 +5492,6 @@ mod tests {
 		VerificationGatewayResponse, VerificationRecord, VerifierEnvironment, VerifyLocalCli,
 		VerifyQualificationCli, Worker, WorkerError,
 	};
-	use aiq_runner::calibration_verification::{
-		self, CALIBRATION_ADMISSION_BUNDLE_SCHEMA_VERSION,
-		CALIBRATION_VERIFIER_ATTESTATION_SCHEMA_VERSION, CalibrationAdmissionBindings,
-		CalibrationAdmissionBundleV3, CalibrationAdmissionV3, CalibrationReplayStatus,
-		CalibrationVerifiedStageV1, CalibrationVerifierAttestationV1,
-	};
 	use aiq_runner::{
 		AIQ_BENCHMARK_VERSION, AIQ_TASK_SET_ID, AIQ_TASK_SET_VERSION,
 		adapter::{
@@ -5549,6 +5503,12 @@ mod tests {
 			self, BenchmarkQualificationManifest, BenchmarkQualificationStatus,
 			CANDIDATE_QUALIFICATION_MODEL_MATRIX, PredeclaredQualificationChild,
 			QualificationCandidateIdentity, QualificationCellStatus, QualificationChildDisposition,
+		},
+		calibration_verification::{
+			self, CALIBRATION_ADMISSION_BUNDLE_SCHEMA_VERSION,
+			CALIBRATION_VERIFIER_ATTESTATION_SCHEMA_VERSION, CalibrationAdmissionBindings,
+			CalibrationAdmissionBundleV3, CalibrationAdmissionV3, CalibrationReplayStatus,
+			CalibrationVerifiedStageV1, CalibrationVerifierAttestationV1,
 		},
 		candidate_catalog,
 		corpus_commitment::{self, RunClass, RunProvenanceCommitment},
@@ -7119,18 +7079,15 @@ mod tests {
 
 					changed.claims.package_sha256.replace_range(0..1, replacement);
 				},
-				1 => {
+				1 =>
 					changed.claims.issuance_bindings.runner_executable_digest =
-						format!("sha256:{}", "a".repeat(64))
-				},
-				2 => {
+						format!("sha256:{}", "a".repeat(64)),
+				2 =>
 					changed.claims.issuance_bindings.source_manifest_digest =
-						format!("sha256:{}", "b".repeat(64))
-				},
-				3 => {
+						format!("sha256:{}", "b".repeat(64)),
+				3 =>
 					changed.claims.issuance_bindings.verifier_executable_digest =
-						format!("sha256:{}", "c".repeat(64))
-				},
+						format!("sha256:{}", "c".repeat(64)),
 				4 => changed.claims.diagnostic.violations.push("forced failure".to_owned()),
 				_ => changed.claims.diagnostic.policy.min_informative_task_rate = 0.0,
 			}
@@ -9158,40 +9115,32 @@ mod tests {
 			let mut changed = target.clone();
 
 			match mutation {
-				0 => {
+				0 =>
 					changed.production_reference_sha256 =
-						different_digest(&changed.production_reference_sha256)
-				},
-				1 => {
-					changed.approved_runner = SigningIdentity::from_secret([11; 32]).node().clone()
-				},
+						different_digest(&changed.production_reference_sha256),
+				1 =>
+					changed.approved_runner = SigningIdentity::from_secret([11; 32]).node().clone(),
 				2 => changed.approved_verifier = attacker.node().clone(),
-				3 => {
+				3 =>
 					changed.corpus_commitment_sha256 =
-						different_digest(&changed.corpus_commitment_sha256)
-				},
-				4 => {
+						different_digest(&changed.corpus_commitment_sha256),
+				4 =>
 					changed.source_manifest_digest =
-						different_digest(&changed.source_manifest_digest)
-				},
+						different_digest(&changed.source_manifest_digest),
 				5 => changed.task_set_digest = different_digest(&changed.task_set_digest),
 				6 => changed.evaluator_digest = different_digest(&changed.evaluator_digest),
-				7 => {
+				7 =>
 					changed.model_toolchain_digest =
-						different_digest(&changed.model_toolchain_digest)
-				},
-				8 => {
+						different_digest(&changed.model_toolchain_digest),
+				8 =>
 					changed.evaluator_runtime_digest =
-						different_digest(&changed.evaluator_runtime_digest)
-				},
-				9 => {
+						different_digest(&changed.evaluator_runtime_digest),
+				9 =>
 					changed.codex_executable_digest =
-						different_digest(&changed.codex_executable_digest)
-				},
-				_ => {
+						different_digest(&changed.codex_executable_digest),
+				_ =>
 					changed.codex_code_mode_host_digest =
-						different_digest(&changed.codex_code_mode_host_digest)
-				},
+						different_digest(&changed.codex_code_mode_host_digest),
 			}
 
 			assert!(
@@ -9242,22 +9191,18 @@ mod tests {
 			match mutation {
 				0 => changed.source_commit = "c".repeat(40),
 				1 => changed.source_tree = "d".repeat(40),
-				2 => {
+				2 =>
 					changed.runner_executable_sha256 =
-						different_digest(&changed.runner_executable_sha256)
-				},
-				3 => {
+						different_digest(&changed.runner_executable_sha256),
+				3 =>
 					changed.verifier_executable_sha256 =
-						different_digest(&changed.verifier_executable_sha256)
-				},
-				4 => {
+						different_digest(&changed.verifier_executable_sha256),
+				4 =>
 					changed.codex_executable_sha256 =
-						different_digest(&changed.codex_executable_sha256)
-				},
-				_ => {
+						different_digest(&changed.codex_executable_sha256),
+				_ =>
 					changed.codex_code_mode_host_sha256 =
-						different_digest(&changed.codex_code_mode_host_sha256)
-				},
+						different_digest(&changed.codex_code_mode_host_sha256),
 			}
 
 			assert!(super::validate_final_build_receipt_bindings(&changed, &target).is_err());
@@ -9429,12 +9374,10 @@ mod tests {
 					(&targets[2], "calibration admission", b"admission"),
 				],
 				|point| match point {
-					super::PublicationPoint::Install(2) => {
-						Err(std::io::Error::other("injected final install failure"))
-					},
-					super::PublicationPoint::Rollback(index) if index == failed_rollback => {
-						Err(std::io::Error::other("injected rollback failure"))
-					},
+					super::PublicationPoint::Install(2) =>
+						Err(std::io::Error::other("injected final install failure")),
+					super::PublicationPoint::Rollback(index) if index == failed_rollback =>
+						Err(std::io::Error::other("injected rollback failure")),
 					_ => Ok(()),
 				},
 			)

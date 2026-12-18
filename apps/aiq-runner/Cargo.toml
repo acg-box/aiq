@@ -16,6 +16,9 @@ path = "src/lib.rs"
 name = "aiq-runner"
 path = "src/main.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 # crates.io
 clap                     = { workspace = true }

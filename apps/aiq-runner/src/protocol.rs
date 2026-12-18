@@ -308,9 +308,7 @@ impl SubmissionEnvelope {
 					&& payload.get("official_eligible").and_then(Value::as_bool) == Some(false)
 					&& payload.get("classification").and_then(Value::as_str)
 						== Some("local_calibration_non_official") =>
-			{
-				Ok(())
-			},
+				Ok(()),
 			CALIBRATION_RUN_PAYLOAD_TYPE => Err(ProtocolError::new(
 				"calibration payload must contain explicit non-Official calibration provenance",
 			)),
@@ -455,7 +453,7 @@ pub fn validate_run_key(value: &str) -> Result<(), ProtocolError> {
 
 fn validate_jcs_value(value: &Value) -> Result<(), ProtocolError> {
 	match value {
-		Value::Number(number) => {
+		Value::Number(number) =>
 			if let Some(integer) = number.as_i64() {
 				if !(-MAX_JCS_SAFE_INTEGER_I64..=MAX_JCS_SAFE_INTEGER_I64).contains(&integer) {
 					return Err(ProtocolError::new(
@@ -470,18 +468,15 @@ fn validate_jcs_value(value: &Value) -> Result<(), ProtocolError> {
 				}
 			} else if number.as_f64().is_none_or(|number| !number.is_finite()) {
 				return Err(ProtocolError::new("JCS numbers must be finite IEEE-754 values"));
-			}
-		},
-		Value::Array(values) => {
+			},
+		Value::Array(values) =>
 			for value in values {
 				validate_jcs_value(value)?;
-			}
-		},
-		Value::Object(values) => {
+			},
+		Value::Object(values) =>
 			for value in values.values() {
 				validate_jcs_value(value)?;
-			}
-		},
+			},
 		Value::Null | Value::Bool(_) | Value::String(_) => {},
 	}
 

@@ -8,6 +8,9 @@ name                 = "aiq-verifier"
 repository.workspace = true
 version.workspace    = true
 
+[lints]
+workspace = true
+
 [dependencies]
 # workspace
 aiq-runner = { workspace = true }

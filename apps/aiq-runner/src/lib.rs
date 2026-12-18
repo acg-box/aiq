@@ -37,8 +37,7 @@ pub use self::{
 	},
 };
 
-#[cfg(test)]
-use std::sync::{PoisonError, RwLockReadGuard};
+#[cfg(test)] use std::sync::{PoisonError, RwLockReadGuard};
 
 use clap as _;
 

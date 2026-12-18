@@ -2,33 +2,21 @@
 
 pub(crate) mod process_group;
 
-#[cfg(test)]
-use std::cell::Cell;
-#[cfg(target_os = "macos")]
-use std::ffi::CStr;
-#[cfg(unix)]
-use std::ffi::OsStr;
-use std::ffi::OsString;
-use std::fmt::Debug;
-#[cfg(unix)]
-use std::fs::Permissions;
-#[cfg(not(any(unix, windows)))]
-use std::io::{Seek, SeekFrom};
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-use std::mem::MaybeUninit;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
-use std::os::fd::AsRawFd;
-#[cfg(target_os = "macos")]
-use std::os::unix::ffi::OsStrExt;
-#[cfg(unix)]
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
-#[cfg(unix)]
-use std::sync::atomic::Ordering;
-use std::sync::mpsc::Receiver;
+#[cfg(test)] use std::cell::Cell;
+#[cfg(target_os = "macos")] use std::ffi::CStr;
+#[cfg(unix)] use std::ffi::OsStr;
+#[cfg(unix)] use std::fs::Permissions;
+#[cfg(not(any(unix, windows)))] use std::io::{Seek, SeekFrom};
+#[cfg(any(target_os = "linux", target_os = "macos"))] use std::mem::MaybeUninit;
+#[cfg(any(target_os = "linux", target_os = "macos"))] use std::os::fd::AsRawFd;
+#[cfg(target_os = "macos")] use std::os::unix::ffi::OsStrExt;
+#[cfg(unix)] use std::os::unix::fs::{MetadataExt, PermissionsExt};
+#[cfg(unix)] use std::sync::atomic::Ordering;
 use std::{
-	collections::{BTreeMap, BTreeSet},
+	collections::{BTreeMap, BTreeSet, btree_map::Entry},
 	env,
-	fmt::{Display, Formatter},
+	ffi::OsString,
+	fmt::{Debug, Display, Formatter},
 	fs::{self, File, Metadata, OpenOptions},
 	io::{self, ErrorKind, Read, Write},
 	iter,
@@ -39,28 +27,22 @@ use std::{
 	},
 	sync::{
 		Arc,
-		mpsc::{self, RecvTimeoutError, Sender, SyncSender},
+		mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender},
 	},
 	thread::{self, Builder, JoinHandle},
 	time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-#[cfg(unix)]
-use libc::O_NOFOLLOW;
-#[cfg(target_os = "linux")]
-use libc::ST_RDONLY;
-#[cfg(target_os = "macos")]
-use libc::UF_IMMUTABLE;
-#[cfg(target_os = "macos")]
-use libc::{F_GETPATH, PATH_MAX};
+#[cfg(unix)] use libc::O_NOFOLLOW;
+#[cfg(target_os = "linux")] use libc::ST_RDONLY;
+#[cfg(target_os = "macos")] use libc::UF_IMMUTABLE;
+#[cfg(target_os = "macos")] use libc::{F_GETPATH, PATH_MAX};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-#[cfg(windows)]
-use windows_sys::Win32::Storage::FileSystem;
+#[cfg(windows)] use windows_sys::Win32::Storage::FileSystem;
 
-#[cfg(test)]
-use crate::corpus_commitment;
+#[cfg(test)] use crate::corpus_commitment;
 use crate::{
 	corpus_commitment::ValidatedModelToolchain,
 	isolation::{self, PLATFORM_MINIMAL_ROOTS_VERSION, ProtectedBenchmarkPath},
@@ -68,8 +50,7 @@ use crate::{
 	pinned_path::{PinnedDirectoryIdentity, PinnedPathIdentity},
 	protocol::{self, ProtocolError},
 };
-use process_group::ProcessGroupCleanupError;
-use process_group::ProcessGroupPoll;
+use process_group::{ProcessGroupCleanupError, ProcessGroupPoll};
 
 #[cfg(test)]
 thread_local! {
@@ -1742,10 +1723,10 @@ impl CodexItemAccounting {
 
 				if let Some(command_state) = command_state {
 					match self.pending_command_sha256.entry(item_id.clone()) {
-						std::collections::btree_map::Entry::Vacant(entry) => {
+						Entry::Vacant(entry) => {
 							entry.insert(command_state);
 						},
-						std::collections::btree_map::Entry::Occupied(mut entry) => {
+						Entry::Occupied(mut entry) => {
 							entry.insert(PendingCommandDigest::Unattestable);
 						},
 					}
@@ -2386,13 +2367,11 @@ impl PermissionCanaryObservation {
 
 	fn evidence(self) -> &'static str {
 		match (self.writable_created, self.read_only_created) {
-			(true, true) => {
-				"permission probe left writable and read-only canary files; both were removed"
-			},
+			(true, true) =>
+				"permission probe left writable and read-only canary files; both were removed",
 			(true, false) => "permission probe left a writable canary file; it was removed",
-			(false, true) => {
-				"permission probe created a file in the read-only toolchain; it was removed"
-			},
+			(false, true) =>
+				"permission probe created a file in the read-only toolchain; it was removed",
 			(false, false) => "permission probe created no canary files",
 		}
 	}
@@ -3235,14 +3214,13 @@ fn redact_stdout_text_occurrences(stdout: &[u8], redactions: &BTreeMap<String, S
 		let (line, has_newline) =
 			chunk.strip_suffix(b"\n").map_or((chunk, false), |line| (line, true));
 		let redacted_line = match serde_json::from_slice::<Value>(line) {
-			Ok(mut value) => {
+			Ok(mut value) =>
 				if redact_json_text_values(&mut value, None, redactions) {
 					serde_json::to_vec(&value)
 						.unwrap_or_else(|_| br#"{"type":"aiq.command-event-redacted.v1"}"#.to_vec())
 				} else {
 					line.to_vec()
-				}
-			},
+				},
 			Err(_) => redact_command_occurrences(line, redactions),
 		};
 
@@ -3310,9 +3288,8 @@ fn redact_codex_command_text(stdout: &[u8]) -> Vec<u8> {
 
 				match serde_json::to_vec(&value) {
 					Ok(line) => redacted.extend_from_slice(&line),
-					Err(_) => {
-						redacted.extend_from_slice(br#"{"type":"aiq.command-event-redacted.v1"}"#)
-					},
+					Err(_) =>
+						redacted.extend_from_slice(br#"{"type":"aiq.command-event-redacted.v1"}"#),
 				}
 			} else {
 				redacted.extend_from_slice(line);
@@ -4329,11 +4306,10 @@ fn wait_for_system_process(
 		}
 		if let Ok(Err(error)) = stdin_rx.try_recv() {
 			match process_group::kill_and_reap_group(child) {
-				Ok(status) => {
+				Ok(status) =>
 					if let Some(observer) = observer {
 						observer.child_reaped(child_pid, status.code());
-					}
-				},
+					},
 				Err(cleanup_error) => {
 					observe_process_group_cleanup_error(observer, child_pid, &cleanup_error);
 
@@ -4688,18 +4664,16 @@ fn stop_spawned_json_rpc_process(child: &mut Child, context: &str) -> Result<(),
 
 fn stop_json_rpc_child(child: &mut Child) -> Result<(), ExecutorError> {
 	let result = match process_group::poll_exit_without_reaping(child) {
-		Ok(poll @ ProcessGroupPoll::Exited) => {
+		Ok(poll @ ProcessGroupPoll::Exited) =>
 			process_group::cleanup_after_poll(child, poll).map(|_| ()).map_err(|error| {
 				ExecutorError::new(format!("failed to clean up JSON-RPC process group: {error}"))
-			})
-		},
-		Ok(ProcessGroupPoll::Running) => {
+			}),
+		Ok(ProcessGroupPoll::Running) =>
 			process_group::kill_and_reap_group(child).map(|_| ()).map_err(|error| {
 				ExecutorError::new(format!(
 					"failed to stop and reap JSON-RPC process group: {error}"
 				))
-			})
-		},
+			}),
 		Ok(ProcessGroupPoll::NotSignalable) => Err(ExecutorError::new(
 			"JSON-RPC process-group leader is no longer waitable; cached process group was not signaled",
 		)),
@@ -4896,13 +4870,12 @@ fn record_json_rpc_stdout_event(
 	failure: &mut Option<String>,
 ) {
 	match event {
-		JsonRpcStdoutEvent::Chunk(chunk) => {
+		JsonRpcStdoutEvent::Chunk(chunk) =>
 			if captured.len().saturating_add(chunk.len()) > limit {
 				*failure = Some("JSON-RPC stdout exceeded the safe capture limit".to_owned());
 			} else {
 				captured.extend_from_slice(&chunk);
-			}
-		},
+			},
 		JsonRpcStdoutEvent::CaptureLimitExceeded => {
 			*failure = Some("JSON-RPC stdout exceeded the safe capture limit".to_owned());
 		},
@@ -5118,9 +5091,8 @@ fn cleanup_permission_probe_canaries(
 		cleanup_permission_probe_canary(read_only_write_file, "toolchain read-only canary");
 
 	match (writable, read_only) {
-		(Ok(writable_created), Ok(read_only_created)) => {
-			Ok(PermissionCanaryObservation { writable_created, read_only_created })
-		},
+		(Ok(writable_created), Ok(read_only_created)) =>
+			Ok(PermissionCanaryObservation { writable_created, read_only_created }),
 		(Err(writable), Ok(_)) => Err(writable),
 		(Ok(_), Err(read_only)) => Err(read_only),
 		(Err(writable), Err(read_only)) => Err(adapter_failure(
@@ -5800,9 +5772,8 @@ where
 			kind: match kind {
 				LiveBudgetKind::Output => AdapterFailureKind::OutputTruncated,
 				LiveBudgetKind::Policy => AdapterFailureKind::WorkspaceIntegrity,
-				LiveBudgetKind::Steps | LiveBudgetKind::ToolCalls => {
-					AdapterFailureKind::BudgetExceeded
-				},
+				LiveBudgetKind::Steps | LiveBudgetKind::ToolCalls =>
+					AdapterFailureKind::BudgetExceeded,
 			},
 			exit_code: capture.exit_code,
 			stderr,
@@ -5910,9 +5881,8 @@ fn classify_failure_diagnostics(
 
 		let message = match value.get("type").and_then(Value::as_str) {
 			Some("error") => value.get("message").and_then(Value::as_str),
-			Some("turn.failed") => {
-				value.get("error").and_then(|error| error.get("message")).and_then(Value::as_str)
-			},
+			Some("turn.failed") =>
+				value.get("error").and_then(|error| error.get("message")).and_then(Value::as_str),
 			_ => None,
 		};
 
@@ -6026,16 +5996,14 @@ fn normalized_preflight_failure_message(kind: AdapterFailureKind) -> &'static st
 		AdapterFailureKind::Spawn => "Codex CLI could not be executed or observed",
 		AdapterFailureKind::Timeout => "Codex CLI exceeded the configured timeout",
 		AdapterFailureKind::Unsupported => "Codex rejected the exact model configuration",
-		AdapterFailureKind::Authentication => {
-			"Codex authentication or subscription authorization failed"
-		},
+		AdapterFailureKind::Authentication =>
+			"Codex authentication or subscription authorization failed",
 		AdapterFailureKind::UsageLimit => "Codex subscription usage limit or quota was reached",
 		AdapterFailureKind::NonZeroExit => "Codex CLI exited unsuccessfully",
 		AdapterFailureKind::BudgetExceeded => "Codex CLI exceeded a configured live budget",
 		AdapterFailureKind::OutputTruncated => "Codex CLI output exceeded the safe capture limit",
-		AdapterFailureKind::WorkspaceIntegrity => {
-			"post-invocation output evidence or scratch cleanup failed"
-		},
+		AdapterFailureKind::WorkspaceIntegrity =>
+			"post-invocation output evidence or scratch cleanup failed",
 	}
 }
 
@@ -6144,9 +6112,8 @@ fn validate_model(
 	let claim = manifest.claim(model);
 	let active_status = match &active {
 		Ok(_) => ConfigurationProbeStatus::Available,
-		Err(failure) if failure.kind == AdapterFailureKind::Unsupported => {
-			ConfigurationProbeStatus::ObservedUnsupported
-		},
+		Err(failure) if failure.kind == AdapterFailureKind::Unsupported =>
+			ConfigurationProbeStatus::ObservedUnsupported,
 		Err(_) => ConfigurationProbeStatus::Failed,
 	};
 	let result_digest = active
@@ -6204,23 +6171,21 @@ fn validate_model(
 			"active configuration probe failed without establishing support",
 			probe,
 		),
-		(CapabilityStatus::Available, ConfigurationProbeStatus::Available) => {
+		(CapabilityStatus::Available, ConfigurationProbeStatus::Available) =>
 			CapabilityValidation {
 				model,
 				status: CapabilityValidationStatus::Available,
 				reason: "version-bound manifest and active configuration probe agree".to_owned(),
 				probe,
-			}
-		},
-		(CapabilityStatus::Unsupported, ConfigurationProbeStatus::ObservedUnsupported) => {
+			},
+		(CapabilityStatus::Unsupported, ConfigurationProbeStatus::ObservedUnsupported) =>
 			CapabilityValidation {
 				model,
 				status: CapabilityValidationStatus::Unsupported,
 				reason: "active probe confirmed the version-bound unsupported claim".to_owned(),
 				probe,
-			}
-		},
-		(CapabilityStatus::Available, ConfigurationProbeStatus::ObservedUnsupported) => {
+			},
+		(CapabilityStatus::Available, ConfigurationProbeStatus::ObservedUnsupported) =>
 			CapabilityValidation {
 				model,
 				status: CapabilityValidationStatus::Unsupported,
@@ -6228,11 +6193,9 @@ fn validate_model(
 					"active probe observed unsupported; the stale available claim was not trusted"
 						.to_owned(),
 				probe,
-			}
-		},
-		(CapabilityStatus::Unsupported, ConfigurationProbeStatus::Available) => {
-			unavailable_validation(model, "active probe contradicted the unsupported claim", probe)
-		},
+			},
+		(CapabilityStatus::Unsupported, ConfigurationProbeStatus::Available) =>
+			unavailable_validation(model, "active probe contradicted the unsupported claim", probe),
 	}
 }
 
@@ -6288,18 +6251,12 @@ fn observation_time() -> String {
 
 #[cfg(test)]
 mod tests {
-	#[cfg(unix)]
-	use std::ffi::OsStr;
-	#[cfg(target_os = "macos")]
-	use std::fs::File;
-	#[cfg(unix)]
-	use std::os::unix::process::CommandExt as _;
-	#[cfg(unix)]
-	use std::os::{fd::AsRawFd as _, unix::fs::PermissionsExt as _};
-	#[cfg(unix)]
-	use std::process::{Command, Stdio};
-	#[cfg(unix)]
-	use std::sync::{Arc, Barrier};
+	#[cfg(unix)] use std::ffi::OsStr;
+	#[cfg(target_os = "macos")] use std::fs::File;
+	#[cfg(unix)] use std::os::unix::process::CommandExt as _;
+	#[cfg(unix)] use std::os::{fd::AsRawFd as _, unix::fs::PermissionsExt as _};
+	#[cfg(unix)] use std::process::{Command, Stdio};
+	#[cfg(unix)] use std::sync::{Arc, Barrier};
 	use std::{
 		cell::{Cell, RefCell},
 		collections::{BTreeMap, BTreeSet},
@@ -6320,10 +6277,7 @@ mod tests {
 
 	use serde_json::Value;
 
-	#[cfg(target_os = "linux")]
-	use crate::adapter::process_group;
-	use crate::pinned_path;
-	use crate::runner;
+	#[cfg(target_os = "linux")] use crate::adapter::process_group;
 	use crate::{
 		adapter::{
 			AdapterFailureKind, ArtifactReference, ArtifactSink, CODEX_ITEM_ACCOUNTING_VERSION,
@@ -6336,6 +6290,7 @@ mod tests {
 		},
 		corpus_commitment,
 		model::{CapabilityManifest, CapabilityStatus, MODEL_MATRIX, ModelCapability},
+		pinned_path, runner,
 	};
 
 	const PUBLIC_REQUIRED_COMMAND: &str = "node bin/task-tool.mjs";

@@ -1,39 +1,26 @@
 //! Internal process-session supervision for worker commands.
 
-#[cfg(target_os = "linux")]
-use std::fs;
-use std::io::ErrorKind;
-#[cfg(target_os = "macos")]
-use std::mem;
-use std::os::unix::process::{CommandExt as _, ExitStatusExt as _};
-use std::process::Child;
-#[cfg(target_os = "macos")]
-use std::ptr;
-use std::sync::Arc;
-use std::thread::Builder;
+#[cfg(target_os = "linux")] use std::fs;
+#[cfg(target_os = "macos")] use std::mem;
+#[cfg(target_os = "macos")] use std::ptr;
 use std::{
 	collections::BTreeMap,
 	env,
 	ffi::{OsStr, OsString},
-	io::{self, Read},
+	io::{self, ErrorKind, Read},
+	os::unix::process::{CommandExt as _, ExitStatusExt as _},
 	path::Path,
-	process::{self, Command, ExitCode, ExitStatus, Stdio},
-	sync::atomic::{AtomicBool, AtomicI32, Ordering},
-	thread,
+	process::{self, Child, Command, ExitCode, ExitStatus, Stdio},
+	sync::{
+		Arc,
+		atomic::{AtomicBool, AtomicI32, Ordering},
+	},
+	thread::{self, Builder},
 	time::{Duration, Instant},
 };
 
-use libc::ESRCH;
-use libc::SIG_ERR;
-use libc::SIGHUP;
-use libc::SIGINT;
-use libc::SIGKILL;
-use libc::SIGTERM;
-use libc::c_int;
-#[cfg(target_os = "macos")]
-use libc::c_void;
-use libc::pid_t;
-use libc::sighandler_t;
+#[cfg(target_os = "macos")] use libc::c_void;
+use libc::{ESRCH, SIG_ERR, SIGHUP, SIGINT, SIGKILL, SIGTERM, c_int, pid_t, sighandler_t};
 
 use crate::{Result, ResultContext};
 
@@ -427,9 +414,9 @@ fn signal_exit_code(signal: i32) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-	use std::os::unix::process::CommandExt as _;
 	use std::{
 		env, fs,
+		os::unix::process::CommandExt as _,
 		path::{Path, PathBuf},
 		process::{self, Command, Stdio},
 		thread,

@@ -1,10 +1,9 @@
 //! Auxiliary Normal/Fast subscription observations that never affect AIQ scoring.
 
-use std::error::Error;
-#[cfg(unix)]
-use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
+#[cfg(unix)] use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 use std::{
 	collections::{BTreeMap, BTreeSet},
+	error::Error,
 	fmt::{Display, Formatter},
 	fs::{self, OpenOptions, Permissions},
 	io::Write as _,
@@ -20,10 +19,9 @@ use std::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
-use crate::adapter::CodexOutput;
 use crate::{
 	adapter::{
-		self, AdapterFailure, ArtifactReference, CodexAdapter, CodexExecutionConfig,
+		self, AdapterFailure, ArtifactReference, CodexAdapter, CodexExecutionConfig, CodexOutput,
 		CodexServiceTier, InvocationRequest, LocalArtifactSink, SandboxPolicy, SystemExecutor,
 	},
 	corpus_commitment::{self, ValidatedModelToolchain},
@@ -518,11 +516,12 @@ fn validate_trials(batch: &SpeedObservationBatch) -> Result<(), SpeedObservation
 							artifact.content_hash.trim_start_matches("sha256:"),
 							artifact.kind
 						)
-			}) || trial.aggregate_output_tps_millis
-			!= trial
-				.tokens
-				.output
-				.and_then(|tokens| aggregate_output_tps_millis(tokens, trial.elapsed_ms))
+			})
+			|| trial.aggregate_output_tps_millis
+				!= trial
+					.tokens
+					.output
+					.and_then(|tokens| aggregate_output_tps_millis(tokens, trial.elapsed_ms))
 			|| trial.estimated_credits_nanos
 				!= estimate_credits_nanos(trial.model.family, trial.mode, &trial.tokens)
 		{
@@ -597,10 +596,9 @@ fn observe_catalog(
 	let catalog_output = adapter.probe_model_catalog();
 
 	match (version, catalog_output) {
-		(Ok(codex_version), Ok(output)) => {
+		(Ok(codex_version), Ok(output)) =>
 			parse_catalog_observation(&options.models, codex_version, &output.stdout_full)
-				.unwrap_or_else(|reason| unavailable_catalog(&options.models, reason))
-		},
+				.unwrap_or_else(|reason| unavailable_catalog(&options.models, reason)),
 		(Err(_), _) => unavailable_catalog(&options.models, "codex_version_probe_failed"),
 		(_, Err(_)) => unavailable_catalog(&options.models, "model_catalog_probe_failed"),
 	}
@@ -1165,9 +1163,12 @@ const fn adapter_failure_kind(kind: adapter::AdapterFailureKind) -> &'static str
 
 #[cfg(test)]
 mod tests {
-	use crate::model::ReasoningEffort;
-	use crate::speed_observation::SpeedCapabilityStatus;
-	use crate::speed_observation::{self, ModelConfig, ModelFamily, ProviderTokenUsage, SpeedMode};
+	use crate::{
+		model::ReasoningEffort,
+		speed_observation::{
+			self, ModelConfig, ModelFamily, ProviderTokenUsage, SpeedCapabilityStatus, SpeedMode,
+		},
+	};
 
 	fn usage(input: u64, cached: u64, output: u64) -> ProviderTokenUsage {
 		ProviderTokenUsage {

@@ -1,19 +1,24 @@
 //! Public-safe identities for the current controlled benchmark corpus.
 
-use std::io::ErrorKind;
-#[cfg(unix)]
-use std::os::unix::fs::{MetadataExt as _, PermissionsExt};
-use std::{collections::{BTreeMap, BTreeSet}, env::{
+#[cfg(unix)] use std::os::unix::fs::{MetadataExt as _, PermissionsExt};
+use std::{
+	collections::{BTreeMap, BTreeSet},
+	env::{
 		self,
 		consts::{ARCH, OS},
-	}, error::Error, fmt::{Display, Formatter}, fs::{self, DirEntry, File}, io::{self, Read, Take}, path::{Path, PathBuf}};
+	},
+	error::Error,
+	fmt::{Display, Formatter},
+	fs::{self, DirEntry, File},
+	io::{self, ErrorKind, Read, Take},
+	path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
-#[cfg(test)]
-use crate::scoring::AIQ_TASK_SET_VERSION;
+#[cfg(test)] use crate::scoring::AIQ_TASK_SET_VERSION;
 use crate::{
 	candidate_catalog::{
 		self, CANDIDATE_CATALOG_SCHEMA_VERSION, CANDIDATE_TASK_SET_VERSION,
@@ -980,10 +985,9 @@ fn validate_run_provenance_inner(
 		} else {
 			match provenance.run_class {
 				RunClass::Official => provenance.catalog_digest == AIQ_CORE_TASK_IDENTITY_SHA256,
-				RunClass::Calibration => {
+				RunClass::Calibration =>
 					provenance.catalog_digest == AIQ_CORE_TASK_IDENTITY_SHA256
-						|| provenance.catalog_digest == CONTRAST_CATALOG.identity_sha256
-				},
+						|| provenance.catalog_digest == CONTRAST_CATALOG.identity_sha256,
 			}
 		};
 
@@ -1903,9 +1907,8 @@ pub(crate) mod tests {
 	use serde_json::{self, Value};
 	use sha2::{Digest as _, Sha256};
 
-	use crate::candidate_catalog;
-	use crate::cli;
 	use crate::{
+		candidate_catalog, cli,
 		corpus_commitment::{
 			self, CorpusCatalog, CorpusCommitment, CorpusExecution, SourceManifest,
 			SourceManifestEntry,

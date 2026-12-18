@@ -339,7 +339,8 @@ impl<'a> Transaction<'a> {
 				actions.len() == 2
 					&& actions.iter().any(|action| action.as_str() == Some("describeSecret"))
 					&& actions.iter().any(|action| action.as_str() == Some("readValue"))
-			}) && permission.get("conditions") == Some(expected_conditions)
+			})
+			&& permission.get("conditions") == Some(expected_conditions)
 			&& permission.get("inverted").is_none_or(|value| value.as_bool() == Some(false))
 	}
 

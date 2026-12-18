@@ -42,7 +42,6 @@ mod tests {
 		spawned: Vec<usize>,
 		reaped: Vec<usize>,
 	}
-
 	impl EvaluatorExecutionObserver for TestExecutionObserver {
 		fn pass_started(&mut self, _pass: usize) {}
 
@@ -2034,24 +2033,17 @@ process.stdin.on('end', () => {{
 	}
 }
 
-#[cfg(target_os = "linux")]
-use std::ffi::OsStr;
-#[cfg(not(any(unix, windows)))]
-use std::io::{Seek as _, SeekFrom};
-#[cfg(target_os = "linux")]
-use std::os::fd::AsRawFd as _;
-#[cfg(target_os = "linux")]
-use std::os::unix::fs::MetadataExt as _;
+#[cfg(target_os = "linux")] use std::ffi::OsStr;
+#[cfg(not(any(unix, windows)))] use std::io::{Seek as _, SeekFrom};
+#[cfg(target_os = "linux")] use std::os::fd::AsRawFd as _;
+#[cfg(target_os = "linux")] use std::os::unix::fs::MetadataExt as _;
 #[cfg(unix)]
 use std::os::unix::{
 	fs::{FileExt as _, OpenOptionsExt as _, PermissionsExt},
 	process::CommandExt as _,
 };
-#[cfg(windows)]
-use std::os::windows::fs::FileExt as _;
-#[cfg(target_os = "linux")]
-use std::process;
-use std::sync::PoisonError;
+#[cfg(windows)] use std::os::windows::fs::FileExt as _;
+#[cfg(target_os = "linux")] use std::process;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	fmt::{self, Debug, Display, Formatter},
@@ -2060,23 +2052,23 @@ use std::{
 	iter,
 	path::{Component, Path, PathBuf},
 	process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio},
-	sync::{Arc, Condvar, Mutex},
+	sync::{Arc, Condvar, Mutex, PoisonError},
 	thread::{self, Builder, JoinHandle},
 	time::{Duration, Instant},
 };
 
-#[cfg(unix)]
-use libc;
-#[cfg(unix)]
-use libc::{O_CLOEXEC, O_NOFOLLOW};
+#[cfg(unix)] use libc;
+#[cfg(unix)] use libc::{O_CLOEXEC, O_NOFOLLOW};
 use serde::{Deserialize, Serialize};
 use serde_json::{self, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::process_group::{self, ProcessGroupCleanupError, ProcessGroupPoll};
-#[cfg(unix)]
-use crate::pinned_path::PinnedPathIdentity;
-use crate::{model::ModelConfig, protocol};
+#[cfg(unix)] use crate::pinned_path::PinnedPathIdentity;
+use crate::{
+	adapter::process_group::{self, ProcessGroupCleanupError, ProcessGroupPoll},
+	model::ModelConfig,
+	protocol,
+};
 
 #[cfg(test)]
 thread_local! {
@@ -2429,9 +2421,8 @@ impl ExternalEvaluatorBinding {
 	fn formal_completion_policy_issues(&self) -> Vec<String> {
 		match self.configuration.get("schema_version").and_then(Value::as_str) {
 			Some(EVALUATOR_CONFIG_SCHEMA_VERSION) => self.v2_completion_policy_issues(),
-			Some(LEGACY_EVALUATOR_CONFIG_SCHEMA_VERSION) => {
-				self.legacy_v1_completion_policy_issues()
-			},
+			Some(LEGACY_EVALUATOR_CONFIG_SCHEMA_VERSION) =>
+				self.legacy_v1_completion_policy_issues(),
 			_ => vec![format!(
 				"configuration schema_version must be {EVALUATOR_CONFIG_SCHEMA_VERSION} or the frozen {LEGACY_EVALUATOR_CONFIG_SCHEMA_VERSION} compatibility contract"
 			)],

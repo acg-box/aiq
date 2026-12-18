@@ -2,98 +2,62 @@
 
 [config]
 default_to_workspace = false
-skip_core_tasks = true
+skip_core_tasks      = true
 
 # Check
-# | task                      | type      | cwd |
-# | ------------------------- | --------- | --- |
-# | check                     | composite |     |
-# | check-database            | command   |     |
-# | check-database-connection | command   |     |
-# | typecheck                 | command   |     |
 
 [tasks.check]
-clear = true
-dependencies = [
-	"check-database",
-	"check-studies",
-	"typecheck",
-	"lint",
-	"test",
-]
+clear        = true
+dependencies = ["check-database", "check-studies", "typecheck", "lint", "test"]
 
 [tasks.check-database]
+args    = ["scripts/check-database-schema.ts"]
 command = "node"
-args = ["scripts/check-database-schema.ts"]
 
 [tasks.check-database-connection]
+args    = ["databases/psql.ts", "databases/connection-check.sql"]
 command = "node"
-args = ["databases/psql.ts", "databases/connection-check.sql"]
 
 [tasks.check-studies]
+args    = ["scripts/check-studies.ts"]
 command = "node"
-args = ["scripts/check-studies.ts"]
 
 [tasks.typecheck]
+args    = ["run", "check"]
 command = "npm"
-args = ["run", "check"]
 
 # Build
-# | task                        | type      | cwd |
-# | --------------------------- | --------- | --- |
-# | build                       | composite |     |
-# | build-rust                  | command   |     |
-# | build-web                   | command   |     |
 
 [tasks.build]
-clear = true
+clear        = true
 dependencies = ["build-rust", "build-web"]
 
 [tasks.build-rust]
+args    = ["build", "--locked", "--all-features", "--all-targets", "--workspace"]
 command = "cargo"
-args = ["build", "--locked", "--all-features", "--all-targets", "--workspace"]
 
 [tasks.build-web]
+args    = ["run", "build"]
 command = "npm"
-args = ["run", "build"]
 
 # Format
-# | task           | type      | cwd |
-# | -------------- | --------- | --- |
-# | fmt            | composite |     |
-# | fmt-rust       | command   |     |
-# | fmt-toml       | command   |     |
-# | fmt-typescript | command   |     |
 
 [tasks.fmt]
 dependencies = ["fmt-rust", "fmt-toml", "fmt-typescript"]
 
 [tasks.fmt-rust]
+args    = ["run", "nightly", "cargo", "fmt", "--all"]
 command = "rustup"
-args = ["run", "nightly", "cargo", "fmt", "--all"]
 
 [tasks.fmt-toml]
+args    = ["-c", "git ls-files -z -- '*.toml' | xargs -0 taplo fmt"]
 command = "sh"
-args = [
-	"-c",
-	"git ls-files -z -- '*.toml' | xargs -0 taplo fmt",
-]
 
 [tasks.fmt-typescript]
+args    = ["run", "format:fix"]
 command = "npm"
-args = ["run", "format:fix"]
 
 # Lint
-# | task                  | type      | cwd |
-# | --------------------- | --------- | --- |
-# | lint                  | composite |     |
-# | lint-fix              | composite |     |
-# | lint-fix-rust         | command   |     |
-# | lint-fix-typescript   | command   |     |
-# | lint-fix-vstyle       | command   |     |
-# | lint-rust             | command   |     |
-# | lint-typescript       | command   |     |
-# | lint-vstyle           | command   |     |
 
 [tasks.lint]
 dependencies = ["lint-rust", "lint-typescript", "lint-vstyle"]
@@ -102,7 +66,6 @@ dependencies = ["lint-rust", "lint-typescript", "lint-vstyle"]
 dependencies = ["lint-fix-rust", "lint-fix-typescript", "lint-fix-vstyle"]
 
 [tasks.lint-fix-rust]
-command = "cargo"
 args = [
 	"clippy",
 	"--fix",
@@ -113,124 +76,71 @@ args = [
 	"--workspace",
 	"--",
 	"-D",
-	"clippy::all",
-	"-D",
-	"clippy::too_many_lines",
-	"-D",
-	"clippy::unwrap_used",
-	"-D",
-	"clippy::use_self",
-	"-D",
-	"clippy::wildcard_imports",
-	"-D",
-	"missing-docs",
-	"-D",
-	"unused-crate-dependencies",
-	"-D",
 	"warnings",
 ]
+command = "cargo"
 
 [tasks.lint-fix-typescript]
+args    = ["run", "lint", "--", "--fix"]
 command = "npm"
-args = ["run", "lint", "--", "--fix"]
 
 [tasks.lint-fix-vstyle]
+args    = ["--locked", "vstyle", "tune", "--language", "rust", "--workspace", "--all-features", "--strict"]
 command = "cargo"
-args = ["--locked", "vstyle", "tune", "--language", "rust", "--workspace", "--all-features", "--strict"]
 
 [tasks.lint-rust]
+args    = ["clippy", "--locked", "--all-features", "--all-targets", "--workspace", "--", "-D", "warnings"]
 command = "cargo"
-args = [
-	"clippy",
-	"--locked",
-	"--all-features",
-	"--all-targets",
-	"--workspace",
-	"--",
-	"-D",
-	"clippy::all",
-	"-D",
-	"clippy::too_many_lines",
-	"-D",
-	"clippy::unwrap_used",
-	"-D",
-	"clippy::use_self",
-	"-D",
-	"clippy::wildcard_imports",
-	"-D",
-	"missing-docs",
-	"-D",
-	"unused-crate-dependencies",
-	"-D",
-	"warnings",
-]
 
 [tasks.lint-typescript]
+args    = ["run", "lint"]
 command = "npm"
-args = ["run", "lint"]
 
 [tasks.lint-vstyle]
+args    = ["--locked", "vstyle", "curate", "--language", "rust", "--workspace", "--all-features", "--strict"]
 command = "cargo"
-args = ["--locked", "vstyle", "curate", "--language", "rust", "--workspace", "--all-features", "--strict"]
 
 # List
-# | task                  | type    | cwd |
-# | --------------------- | ------- | --- |
-# | list-template-markers | command |     |
 
 [tasks.list-template-markers]
+args    = ["scripts/list-template-markers.ts"]
 command = "node"
-args = ["scripts/list-template-markers.ts"]
 
 # Database and Storage
-# | task                | type    | cwd |
-# | ------------------- | ------- | --- |
-# | init-database       | command |     |
-# | reset-database      | command |     |
-# | check-aiq-2-cutover | command |     |
-# | storage-lifecycle   | command |     |
 
 [tasks.init-database]
+args    = ["databases/init.ts"]
 command = "node"
-args = ["databases/init.ts"]
 
 [tasks.reset-database]
+args    = ["databases/reset.ts", "${@}"]
 command = "node"
-args = ["databases/reset.ts", "${@}"]
 
 [tasks.check-aiq-2-cutover]
+args    = ["scripts/check-aiq-2-cutover.ts"]
 command = "node"
-args = ["scripts/check-aiq-2-cutover.ts"]
 
 [tasks.storage-lifecycle]
+args    = ["run", "storage:lifecycle"]
 command = "npm"
-args = ["run", "storage:lifecycle"]
 
 # Smoke
-# | task                      | type    | cwd |
-# | ------------------------- | ------- | --- |
-# | smoke-database            | command |     |
-# | smoke-calibration-database | command |     |
-# | smoke-live-web            | command |     |
-# | smoke-workspace-web       | command |     |
-# | smoke-subscription        | command |     |
-# | smoke-controlled-subscription | command |     |
 
 [tasks.smoke-database]
+args    = ["databases/psql.ts", "databases/smoke.sql"]
 command = "node"
-args = ["databases/psql.ts", "databases/smoke.sql"]
 
 [tasks.smoke-calibration-database]
+args    = ["databases/psql.ts", "databases/calibration-integration.sql"]
 command = "node"
-args = ["databases/psql.ts", "databases/calibration-integration.sql"]
 
 [tasks.smoke-live-web]
+args    = ["run", "test:browser:live-stack", "--workspace", "@aiq/web"]
 command = "npm"
-args = ["run", "test:browser:live-stack", "--workspace", "@aiq/web"]
 
 [tasks.smoke-workspace-web]
+args    = ["run", "test:browser:workspace-production", "--workspace", "@aiq/web"]
 command = "npm"
-args = ["run", "test:browser:workspace-production", "--workspace", "@aiq/web"]
 
 [tasks.require-subscription-smoke-platform]
 private = true
@@ -245,15 +155,13 @@ esac
 '''
 
 [tasks.require-subscription-smoke-platform.windows]
-script_runner = "@powershell"
 script = '''
 Write-Error "subscription smoke tasks are supported only on macOS."
 exit 2
 '''
+script_runner = "@powershell"
 
 [tasks.smoke-subscription]
-dependencies = ["require-subscription-smoke-platform"]
-command = "cargo"
 args = [
 	"test",
 	"--locked",
@@ -266,10 +174,10 @@ args = [
 	"--exact",
 	"--test-threads=1",
 ]
+command = "cargo"
+dependencies = ["require-subscription-smoke-platform"]
 
 [tasks.smoke-controlled-subscription]
-dependencies = ["require-subscription-smoke-platform"]
-command = "cargo"
 args = [
 	"test",
 	"--locked",
@@ -282,56 +190,47 @@ args = [
 	"--exact",
 	"--test-threads=1",
 ]
+command = "cargo"
+dependencies = ["require-subscription-smoke-platform"]
 
 # Test
-# | task                       | type      | cwd |
-# | -------------------------- | --------- | --- |
-# | test                      | composite |     |
-# | test-browser              | composite |     |
-# | test-database-concurrency | command   |     |
-# | test-real-codex-host      | command   |     |
-# | test-rust                 | command   |     |
-# | test-typescript           | command   |     |
-# | test-typescript-coverage  | command   |     |
 
 [tasks.test]
-clear = true
+clear        = true
 dependencies = ["test-rust", "test-typescript"]
 
 [tasks.test-database-concurrency]
+args    = ["--test", "databases/artifact-resolver-concurrency.test.ts"]
 command = "node"
-args = ["--test", "databases/artifact-resolver-concurrency.test.ts"]
 
 [tasks.test-rust]
+args    = ["nextest", "run", "--locked", "--workspace", "--all-targets", "--all-features"]
 command = "cargo"
-args = ["nextest", "run", "--locked", "--workspace", "--all-targets", "--all-features"]
 
 [tasks.test-typescript]
+args    = ["run", "test"]
 command = "npm"
-args = ["run", "test"]
 
 [tasks.test-typescript-coverage]
+args    = ["run", "test:coverage", "--workspace", "@aiq/web"]
 command = "npm"
-args = ["run", "test:coverage", "--workspace", "@aiq/web"]
 
 [tasks.test-browser]
+args         = ["run", "test:browser:prebuilt", "--workspace", "@aiq/web"]
+command      = "npm"
 dependencies = ["build-web"]
-command = "npm"
-args = ["run", "test:browser:prebuilt", "--workspace", "@aiq/web"]
 
 [tasks.test-browser-studies]
+args         = ["run", "test:browser:studies", "--workspace", "@aiq/web"]
+command      = "npm"
 dependencies = ["build-web"]
-command = "npm"
-args = ["run", "test:browser:studies", "--workspace", "@aiq/web"]
 
 [tasks.build-real-codex-host-probe]
-private = true
+args    = ["build", "--locked", "-p", "aiq-runner"]
 command = "cargo"
-args = ["build", "--locked", "-p", "aiq-runner"]
+private = true
 
 [tasks.test-real-codex-host]
-dependencies = ["build-real-codex-host-probe"]
-command = "cargo"
 args = [
 	"test",
 	"--locked",
@@ -342,11 +241,10 @@ args = [
 	"--ignored",
 	"--test-threads=1",
 ]
+command = "cargo"
+dependencies = ["build-real-codex-host-probe"]
 
 # Verify
-# | task   | type      | cwd |
-# | ------ | --------- | --- |
-# | verify | composite |     |
 
 [tasks.verify]
 clear = true
@@ -356,8 +254,25 @@ clear = true
 dependencies = ["check", "test-browser"]
 
 [tasks.require-node-24-15]
-command = "node"
 args = [
 	"-e",
 	"const [major, minor] = process.versions.node.split('.').map(Number); if (major < 24 || (major === 24 && minor < 15)) { console.error('Node.js 24.15.0 or newer is required'); process.exit(1); }",
 ]
+command = "node"
+
+# Dependency checks use current advisory data.
+
+[tasks.check-deps]
+dependencies = ["check-unused", "check-rust-deps", "check-node-deps"]
+
+[tasks.check-unused]
+args    = ["machete"]
+command = "cargo"
+
+[tasks.check-rust-deps]
+args    = ["deny", "--workspace", "--locked", "--all-features", "check"]
+command = "cargo"
+
+[tasks.check-node-deps]
+args    = ["audit", "--package-lock-only", "--ignore-scripts"]
+command = "npm"

@@ -60,10 +60,10 @@ impl UreqTransport {
 	) -> Result<HttpResponse, WorkerError> {
 		let mut response = match result {
 			Ok(response) => response,
-			Err(ureq::Error::StatusCode(status)) => {
+			Err(Error::StatusCode(status)) => {
 				return Ok(HttpResponse { status, body: Vec::new() });
 			},
-			Err(ureq::Error::Timeout(_)) => {
+			Err(Error::Timeout(_)) => {
 				return Err(WorkerError::transient("HTTP request timed out"));
 			},
 			Err(_) => return Err(WorkerError::transient("HTTP transport failed")),

@@ -148,26 +148,21 @@ mod tests {
 	}
 }
 
-#[cfg(all(test, target_os = "linux"))]
-use std::cell::Cell;
-use std::io::ErrorKind;
+#[cfg(all(test, target_os = "linux"))] use std::cell::Cell;
 use std::{
 	fmt::{Display, Formatter},
+	io::ErrorKind,
 	process::{Child, Command, ExitStatus},
 	thread,
 	time::{Duration, Instant},
 };
-#[cfg(unix)]
-use std::{mem::MaybeUninit, os::unix::process::CommandExt as _};
+#[cfg(unix)] use std::{mem::MaybeUninit, os::unix::process::CommandExt as _};
 
-#[cfg(unix)]
-use libc::{_SC_OPEN_MAX, EBADF, EINVAL, F_GETFD, F_SETFD, FD_CLOEXEC};
-#[cfg(target_os = "linux")]
-use libc::{CLOSE_RANGE_CLOEXEC, ENOSYS, SYS_close_range};
+#[cfg(unix)] use libc::{_SC_OPEN_MAX, EBADF, EINVAL, F_GETFD, F_SETFD, FD_CLOEXEC};
+#[cfg(target_os = "linux")] use libc::{CLOSE_RANGE_CLOEXEC, ENOSYS, SYS_close_range};
 #[cfg(unix)]
 use libc::{ECHILD, EINTR, EPERM, ESRCH, P_PID, SIGKILL, WEXITED, WNOHANG, WNOWAIT};
-#[cfg(unix)]
-use libc::{id_t, siginfo_t};
+#[cfg(unix)] use libc::{id_t, siginfo_t};
 
 #[cfg(all(test, target_os = "linux"))]
 thread_local! {
@@ -355,9 +350,8 @@ pub(crate) fn cleanup_after_poll(
 			#[cfg(not(unix))]
 			return child.wait().map_err(wait_error);
 		},
-		ProcessGroupPoll::NotSignalable => {
-			Err(ProcessGroupCleanupError::not_waitable(not_signalable_error(), None))
-		},
+		ProcessGroupPoll::NotSignalable =>
+			Err(ProcessGroupCleanupError::not_waitable(not_signalable_error(), None)),
 		ProcessGroupPoll::Running => Err(ProcessGroupCleanupError::waitable(
 			std::io::Error::other("process-group cleanup requires an exited leader observation"),
 		)),

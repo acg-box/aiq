@@ -1,36 +1,39 @@
 //! Command-line interface for local AIQ workflows.
 
 mod command;
-use std::cmp::Ordering;
-use std::{collections::{BTreeMap, BTreeSet}, env, fs::{self, File, OpenOptions}, io::{self, ErrorKind, Read, Seek, SeekFrom, Write}, mem, path::{Path, PathBuf}, process, str::FromStr, time::Duration};
+use std::{
+	cmp::Ordering,
+	collections::{BTreeMap, BTreeSet},
+	env,
+	fs::{self, File, OpenOptions},
+	io::{self, ErrorKind, Read, Seek, SeekFrom, Write},
+	mem,
+	path::{Path, PathBuf},
+	process,
+	str::FromStr,
+	time::Duration,
+};
 #[cfg(unix)]
 use std::{
-	fs::Permissions,
-	os::fd::AsRawFd as _,
-	os::unix::{
-		fs::{MetadataExt as _, OpenOptionsExt, PermissionsExt},
-	},
+	fs::{Permissions, TryLockError},
+	os::unix::fs::{MetadataExt as _, OpenOptionsExt, PermissionsExt},
 };
 
 use clap::Parser;
 use libc::O_NOFOLLOW;
-#[cfg(unix)]
-use libc::{LOCK_EX, LOCK_NB};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json;
 use sha2::{Digest, Sha256};
 
 use self::command::Command;
-use crate::calibration_verification::CALIBRATION_ADMISSION_SCHEMA_VERSION;
-use crate::official_admission::{
-	OfficialOutputPlan, OfficialPlanBinding, PermissionAdmissionReport,
-};
-use crate::pinned_path::{self, PinnedDirectoryIdentity, PinnedPathIdentity};
 use crate::{
 	benchmark_qualification::{
 		self, BenchmarkQualificationManifest, CANDIDATE_QUALIFICATION_MODEL_MATRIX,
 	},
+	calibration_verification::CALIBRATION_ADMISSION_SCHEMA_VERSION,
 	candidate_catalog,
+	official_admission::{OfficialOutputPlan, OfficialPlanBinding, PermissionAdmissionReport},
+	pinned_path::{self, PinnedDirectoryIdentity, PinnedPathIdentity},
 };
 use aiq_runner::{
 	adapter::{
@@ -935,13 +938,15 @@ impl FutureProtectedDirectoryLock {
 					.into(),
 				);
 			}
-			// SAFETY: the held descriptor is valid for this call and remains live in Self.
-			let lock_result = unsafe { libc::flock(file.as_raw_fd(), LOCK_EX | LOCK_NB) };
 
-			if lock_result != 0 {
-				return Err(
-					"another AIQ writer already holds the future protected parent lock".into()
-				);
+			match file.try_lock() {
+				Ok(()) => {},
+				Err(TryLockError::WouldBlock) => {
+					return Err(
+						"another AIQ writer already holds the future protected parent lock".into(),
+					);
+				},
+				Err(TryLockError::Error(error)) => return Err(error.into()),
 			}
 
 			let lock =
@@ -3473,9 +3478,8 @@ fn validate_selected_run(
 	validation_context: &CalibrationValidationContext,
 ) -> Result<(), Box<dyn std::error::Error>> {
 	match run {
-		SelectedRun::OfficialShape(run) => {
-			aiq_runner::run_validation::validate_run_record(run, Some(tasks))?
-		},
+		SelectedRun::OfficialShape(run) =>
+			aiq_runner::run_validation::validate_run_record(run, Some(tasks))?,
 		SelectedRun::Calibration(run) => validation_context.validate(run, Some(tasks))?,
 	}
 
@@ -3488,13 +3492,11 @@ fn write_selected_run(
 	future_files: &mut FutureProtectedFiles,
 ) -> Result<(), Box<dyn std::error::Error>> {
 	match run {
-		SelectedRun::OfficialShape(run) => {
-			future_files.write_created_pretty_json(output, &run, "Official live output")
-		},
+		SelectedRun::OfficialShape(run) =>
+			future_files.write_created_pretty_json(output, &run, "Official live output"),
 		SelectedRun::Calibration(run) if output == Path::new("-") => write_json(output, &run),
-		SelectedRun::Calibration(run) => {
-			future_files.write_created_pretty_json(output, &run, "calibration live output")
-		},
+		SelectedRun::Calibration(run) =>
+			future_files.write_created_pretty_json(output, &run, "calibration live output"),
 	}
 }
 
@@ -3803,9 +3805,8 @@ fn capability_partition(
 			report.model(model).ok_or("capability preflight model partition is incomplete")?;
 
 		match (entry.status, entry.probe.status) {
-			(CapabilityValidationStatus::Available, ConfigurationProbeStatus::Available) => {
-				available.push(model)
-			},
+			(CapabilityValidationStatus::Available, ConfigurationProbeStatus::Available) =>
+				available.push(model),
 			(
 				CapabilityValidationStatus::Unsupported,
 				ConfigurationProbeStatus::ObservedUnsupported,
@@ -4039,9 +4040,8 @@ fn canonical_leaf_policy_path(path: &Path) -> Result<PathBuf, Box<dyn std::error
 	let path = fs::canonicalize(parent)?.join(name);
 
 	match fs::symlink_metadata(&path) {
-		Ok(metadata) if metadata.file_type().is_symlink() => {
-			Err("protected policy path must not be a symlink".into())
-		},
+		Ok(metadata) if metadata.file_type().is_symlink() =>
+			Err("protected policy path must not be a symlink".into()),
 		Ok(_) => Ok(path),
 		Err(error) if error.kind() == ErrorKind::NotFound => Ok(path),
 		Err(error) => Err(error.into()),
@@ -4118,9 +4118,8 @@ where
 	match (probe_result, cleanup_result, denied_cleanup_result) {
 		(Ok(digest), Ok(()), Ok(())) => Ok(digest),
 		(Err(error), _, _) => Err(error),
-		(Ok(_), Err(error), _) => {
-			Err(format!("cannot remove completed permission-probe directory: {error}").into())
-		},
+		(Ok(_), Err(error), _) =>
+			Err(format!("cannot remove completed permission-probe directory: {error}").into()),
 		(Ok(_), Ok(()), Err(error)) => Err(error),
 	}
 }
@@ -4560,9 +4559,8 @@ fn run_historical_diagnostic_rescore(
 
 			write_json(output, &bundle)
 		},
-		_ => {
-			Err("historical results schema is missing or unsupported for diagnostic scoring".into())
-		},
+		_ =>
+			Err("historical results schema is missing or unsupported for diagnostic scoring".into()),
 	}
 }
 
@@ -4950,9 +4948,8 @@ fn bind_execution_concurrency(
 	declared: Option<usize>,
 ) -> Result<(), Box<dyn std::error::Error>> {
 	match (*existing, declared) {
-		(Some(recorded), Some(declared)) if recorded != declared => {
-			Err("declared execution concurrency differs from the saved run".into())
-		},
+		(Some(recorded), Some(declared)) if recorded != declared =>
+			Err("declared execution concurrency differs from the saved run".into()),
 		(Some(_), _) => Ok(()),
 		(None, Some(declared)) if (1..=MAX_RUN_JOBS).contains(&declared) => {
 			*existing = Some(declared);
@@ -5647,12 +5644,10 @@ fn require_exact_created_file(
 
 #[cfg(test)]
 mod tests {
-	use std::env;
-	#[cfg(unix)]
-	use std::os::unix::fs::PermissionsExt as _;
+	#[cfg(unix)] use std::os::unix::fs::PermissionsExt as _;
 	use std::{
 		cell::RefCell,
-		fs,
+		env, fs,
 		path::{Path, PathBuf},
 		process,
 		rc::Rc,
@@ -5661,22 +5656,16 @@ mod tests {
 
 	use clap::Parser as _;
 
-	use crate::cli::task;
-	#[cfg(unix)]
-	use crate::corpus_commitment::tests::RunnerProvenancePathFixture;
-	use crate::normalization;
-	use crate::protocol;
-	use crate::resume;
-	use crate::run_validation;
-	use crate::runner;
+	#[cfg(unix)] use crate::corpus_commitment::tests::RunnerProvenancePathFixture;
 	use crate::{
 		adapter::{
 			CodexAdapter, CodexExecutionConfig, CommandRequest, ExecutionCapture, Executor,
 			ExecutorError, ManagedPermissionProfileEvidence,
 		},
-		cli,
+		cli::{self, task},
 		corpus_commitment::{self, RunClass},
-		runner::TestArtifactSink,
+		normalization, protocol, resume, run_validation,
+		runner::{self, TestArtifactSink},
 	};
 
 	struct BoundaryExecutor {
