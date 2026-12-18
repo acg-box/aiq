@@ -43,7 +43,7 @@
   "devDependencies": {
     "@axe-core/playwright": "~4.14",
     "@playwright/test": "~1.64",
-    "@types/react": "~19.3",
+    "@types/react": "~19.3.4",
     "@types/react-dom": "~19.3",
     "typescript": "~7.0",
     "typescript-compiler-api": "npm:@typescript/typescript6@~6.0.2"
