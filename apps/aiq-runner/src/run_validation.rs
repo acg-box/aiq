@@ -8,7 +8,6 @@ use std::{
 
 use sha2::{Digest, Sha256};
 
-use crate::runner::{self, MAX_RUN_JOBS};
 use crate::{
 	adapter::{
 		self, AdapterFailure, ArtifactReference, CapabilityValidationReport,
@@ -22,11 +21,11 @@ use crate::{
 	model::{MODEL_MATRIX, ModelConfig},
 	protocol, resume,
 	runner::{
-		CALIBRATION_RUN_SCHEMA_VERSION, CalibrationRunRecord, EVALUATOR_RESULTS_SCHEMA_VERSION,
-		EvaluationOutcome, EvaluatorResultsBundle, FailureKind,
+		self, CALIBRATION_RUN_SCHEMA_VERSION, CalibrationRunRecord,
+		EVALUATOR_RESULTS_SCHEMA_VERSION, EvaluationOutcome, EvaluatorResultsBundle, FailureKind,
 		MAX_COMPLETED_COMMAND_DIGEST_ENTRIES_PER_RUN, MAX_EVALUATOR_RESULTS_BUNDLE_BYTES,
-		MAX_RESULT_PREVIEW_BYTES, RESULT_SCHEMA_VERSION, RUN_SCHEMA_VERSION, ResultStatus,
-		RunRecord, TaskResult,
+		MAX_RESULT_PREVIEW_BYTES, MAX_RUN_JOBS, RESULT_SCHEMA_VERSION, RUN_SCHEMA_VERSION,
+		ResultStatus, RunRecord, TaskResult,
 	},
 	schedule,
 	scoring::{self, AIQ_SCORING_VERSION},
@@ -938,36 +937,40 @@ fn validate_preflight_report(
 				MAX_PREFLIGHT_ARTIFACT_REFERENCES,
 				&["stdout.jsonl", "stderr.txt", PREFLIGHT_MARKER_ARTIFACT_KIND],
 			)
-			.is_err() || match entry.probe.status {
-			ConfigurationProbeStatus::Available => {
-				entry.probe.result_digest.as_ref().is_none_or(|value| !is_sha256(value))
-					|| entry.probe.result_preview.is_none()
-					|| entry.probe.failure.is_some()
-					|| entry
-						.probe
-						.artifacts
-						.iter()
-						.filter(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND)
-						.count() != 1 || !entry.probe.artifacts.iter().any(valid_preflight_marker_reference)
-			},
-			ConfigurationProbeStatus::ObservedUnsupported | ConfigurationProbeStatus::Failed => {
-				entry.probe.result_digest.is_some()
-					|| entry.probe.result_preview.is_some()
-					|| entry.probe.failure.is_none()
-					|| entry
-						.probe
-						.artifacts
-						.iter()
-						.any(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND)
-			},
-		} || !matches!(
-			(entry.status, entry.probe.status),
-			(CapabilityValidationStatus::Available, ConfigurationProbeStatus::Available)
-				| (
-					CapabilityValidationStatus::Unsupported,
-					ConfigurationProbeStatus::ObservedUnsupported
-				) | (CapabilityValidationStatus::Unavailable, _)
-		) {
+			.is_err()
+			|| match entry.probe.status {
+				ConfigurationProbeStatus::Available =>
+					entry.probe.result_digest.as_ref().is_none_or(|value| !is_sha256(value))
+						|| entry.probe.result_preview.is_none()
+						|| entry.probe.failure.is_some()
+						|| entry
+							.probe
+							.artifacts
+							.iter()
+							.filter(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND)
+							.count()
+							!= 1
+						|| !entry.probe.artifacts.iter().any(valid_preflight_marker_reference),
+				ConfigurationProbeStatus::ObservedUnsupported
+				| ConfigurationProbeStatus::Failed =>
+					entry.probe.result_digest.is_some()
+						|| entry.probe.result_preview.is_some()
+						|| entry.probe.failure.is_none()
+						|| entry
+							.probe
+							.artifacts
+							.iter()
+							.any(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND),
+			}
+			|| !matches!(
+				(entry.status, entry.probe.status),
+				(CapabilityValidationStatus::Available, ConfigurationProbeStatus::Available)
+					| (
+						CapabilityValidationStatus::Unsupported,
+						ConfigurationProbeStatus::ObservedUnsupported
+					)
+					| (CapabilityValidationStatus::Unavailable, _)
+			) {
 			return Err(RunValidationError::new(
 				"preflight configuration evidence is inconsistent",
 			));
@@ -1046,7 +1049,8 @@ fn valid_preflight_marker_reference(artifact: &ArtifactReference) -> bool {
 				"aiq-artifact://sha256/{}/{}",
 				PREFLIGHT_MARKER_SHA256.trim_start_matches("sha256:"),
 				PREFLIGHT_MARKER_ARTIFACT_KIND
-			) && artifact.bytes == PREFLIGHT_MARKER_BYTES.len() as u64
+			)
+		&& artifact.bytes == PREFLIGHT_MARKER_BYTES.len() as u64
 }
 
 fn validate_result(
@@ -1171,17 +1175,13 @@ fn validate_evaluator_and_workspace_evidence(
 	match (&result.workspace_manifest, execution_attempted) {
 		(Some(artifact), true)
 			if valid_artifact_reference(artifact) && artifact.kind == "workspace-manifest.json" =>
-		{
-			Ok(())
-		},
+			Ok(()),
 		(None, true)
 			if result
 				.failure
 				.as_ref()
 				.is_some_and(|failure| failure.kind == FailureKind::WorkspaceIntegrity) =>
-		{
-			Ok(())
-		},
+			Ok(()),
 		(None, false) => Ok(()),
 		_ => Err(RunValidationError::new(
 			"workspace manifest evidence is inconsistent with execution status",
@@ -1256,7 +1256,8 @@ fn validate_result_budgets(
 		|| matches!(
 			(provider_tokens.input, provider_tokens.cached_input, provider_tokens.cache_write_input),
 			(Some(input), Some(cached), Some(cache_write)) if cached.saturating_add(cache_write) > input
-		) || matches!((provider_tokens.output, provider_tokens.reasoning), (Some(output), Some(reasoning)) if reasoning > output)
+		)
+		|| matches!((provider_tokens.output, provider_tokens.reasoning), (Some(output), Some(reasoning)) if reasoning > output)
 		|| result
 			.tool_usage
 			.by_tool
@@ -1282,9 +1283,10 @@ fn validate_result_budgets(
 			result.provenance.observed_at != "synthetic"
 		} else {
 			!is_unix_millis_observation(&result.provenance.observed_at)
-		} || result.failure.as_ref().is_some_and(|failure| {
-		!bounded_unescaped_ascii(&failure.message, MAX_FAILURE_MESSAGE_BYTES)
-	}) {
+		}
+		|| result.failure.as_ref().is_some_and(|failure| {
+			!bounded_unescaped_ascii(&failure.message, MAX_FAILURE_MESSAGE_BYTES)
+		}) {
 		return Err(RunValidationError::new(
 			"result signed strings or tool counters exceed their wire bounds",
 		));

@@ -12,10 +12,8 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::ModelFamily;
-use crate::task;
 use crate::{
-	model::{MODEL_MATRIX, ModelConfig},
+	model::{MODEL_MATRIX, ModelConfig, ModelFamily},
 	protocol::{self, ResultProvenance, TrustTier},
 	runner::{
 		self, EvaluationOutcome, Latency, RESULT_SCHEMA_VERSION, ResultStatus, TaskResult,
@@ -26,7 +24,7 @@ use crate::{
 		AIQ_TASK_SCORER_VERSION, AIQ_TASK_SET_VERSION, FalseOnly, OfficialCalibrationDiagnostic,
 		ScoreContext, ScoreOptions, ScoreReport, ScoreTier,
 	},
-	task::TaskDefinition,
+	task::{self, TaskDefinition},
 };
 
 /// Schema for the browser-only generated projection.
@@ -669,7 +667,8 @@ fn validate_official_shaped_row(
 			&& row.strict_pass_rate <= row.strict_pass_high)
 		|| (row.strict_pass_rate
 			- row.strict_pass_successes as f64 / row.strict_pass_sample_size as f64)
-			.abs() > 1e-12
+			.abs()
+			> 1e-12
 	{
 		return Err(error("leaderboard projection violates the AIQ 2.0 public contract"));
 	}
@@ -702,7 +701,8 @@ fn validate_official_shaped_trend(row: &PublicTrendRow) -> Result<(), TestGenera
 			&& row.strict_pass_rate <= row.strict_pass_high)
 		|| (row.strict_pass_rate
 			- row.strict_pass_successes as f64 / row.strict_pass_sample_size as f64)
-			.abs() > 1e-12
+			.abs()
+			> 1e-12
 	{
 		return Err(error("trend projection violates the AIQ 2.0 public contract"));
 	}
@@ -722,10 +722,11 @@ fn error_message(context: &str, cause: impl Display) -> TestGeneratedFixtureErro
 mod tests {
 	use std::sync::OnceLock;
 
-	use crate::AIQ_SCORING_VERSION;
-	use crate::public_fixture::TEST_GENERATED_FIXTURE_PROVENANCE;
-	use crate::public_fixture::{self, TestGeneratedPublicFixture};
-	use crate::runner;
+	use crate::{
+		AIQ_SCORING_VERSION,
+		public_fixture::{self, TEST_GENERATED_FIXTURE_PROVENANCE, TestGeneratedPublicFixture},
+		runner,
+	};
 
 	fn fixture() -> &'static TestGeneratedPublicFixture {
 		static FIXTURE: OnceLock<TestGeneratedPublicFixture> = OnceLock::new();

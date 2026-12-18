@@ -1,6 +1,5 @@
 //! Exact runtime credential delivery for unattended observations.
 
-use std::str;
 use std::{
 	collections::BTreeMap,
 	env,
@@ -13,6 +12,7 @@ use std::{
 	},
 	path::{Path, PathBuf},
 	process::{Child, ExitStatus, Stdio},
+	str,
 };
 
 use crate::{

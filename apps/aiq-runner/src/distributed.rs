@@ -1091,9 +1091,8 @@ impl AggregationInput {
 
 		for contribution in &self.contributions {
 			let key = match contribution {
-				AggregationContribution::ReceiverVerifiedTrusted { .. } => {
-					"receiver_verified_trusted"
-				},
+				AggregationContribution::ReceiverVerifiedTrusted { .. } =>
+					"receiver_verified_trusted",
 				AggregationContribution::SignedUntrusted { .. } => "signed_untrusted",
 				AggregationContribution::Rejected { .. } => "rejected",
 				AggregationContribution::Missing { .. } => "missing",

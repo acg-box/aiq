@@ -8,10 +8,8 @@ use std::{
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-#[cfg(test)]
-use crate::corpus_commitment;
-#[cfg(test)]
-use crate::task;
+#[cfg(test)] use crate::corpus_commitment;
+#[cfg(test)] use crate::task;
 use crate::{
 	model::{MODEL_MATRIX, ModelConfig},
 	protocol::{self, TrustTier},
@@ -389,7 +387,8 @@ pub struct LatentAbilityEstimate {
 	pub calibration_digest: String,
 	/// Model location on the anchored logit scale.
 	pub theta: f64,
-	/// Conditional standard error from observed Fisher information plus the ability prior, given the released item bank.
+	/// Conditional standard error from observed Fisher information plus the ability prior, given
+	/// the released item bank.
 	pub standard_error: f64,
 	/// Conditional Wald 95% lower bound on the latent logit scale, given the item bank.
 	pub theta_ci_low: f64,
@@ -1042,9 +1041,8 @@ pub fn score_calibration_model_with_context(
 		CalibrationDescriptiveStatus::CompleteFixture
 	} else {
 		match report.tier {
-			ScoreTier::Official | ScoreTier::SyntheticComplete => {
-				CalibrationDescriptiveStatus::CoverageOnly
-			},
+			ScoreTier::Official | ScoreTier::SyntheticComplete =>
+				CalibrationDescriptiveStatus::CoverageOnly,
 			ScoreTier::Provisional => CalibrationDescriptiveStatus::ConditionalObserved,
 			ScoreTier::CoverageOnly => CalibrationDescriptiveStatus::CoverageOnly,
 			ScoreTier::NotApplicable => CalibrationDescriptiveStatus::NotApplicable,
@@ -2236,7 +2234,8 @@ fn is_semantic_result(result: &TaskResult) -> bool {
 		&& matches!(
 			result.evaluation,
 			EvaluationOutcome::Correct | EvaluationOutcome::Partial | EvaluationOutcome::Incorrect
-		) && result.failure.is_none()
+		)
+		&& result.failure.is_none()
 		&& result.task_score.is_some_and(|score| score.is_finite() && (0.0..=1.0).contains(&score))
 }
 
@@ -3064,8 +3063,14 @@ mod tests {
 
 		assert_eq!(serialized.as_array().map(Vec::len), Some(MODEL_MATRIX.len()));
 		assert_eq!(serialized[0]["descriptive_status"], "conditional_observed");
-		assert!(serialized.as_array().expect("model reports").iter().skip(1)
-			.all(|report| report["descriptive_status"] == "coverage_only"));
+		assert!(
+			serialized
+				.as_array()
+				.expect("model reports")
+				.iter()
+				.skip(1)
+				.all(|report| report["descriptive_status"] == "coverage_only")
+		);
 	}
 
 	#[test]

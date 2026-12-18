@@ -1,10 +1,7 @@
 //! Full-matrix run orchestration and result data transfer objects.
 
-#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
-mod subscription_smoke_tests;
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))] mod subscription_smoke_tests;
 
-use std::sync::mpsc::Sender;
-use std::sync::mpsc::SyncSender;
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	fmt::{Display, Formatter},
@@ -16,24 +13,20 @@ use std::{
 		Arc,
 		atomic::{AtomicBool, AtomicUsize, Ordering},
 		mpsc,
+		mpsc::{Sender, SyncSender},
 	},
 	thread,
 	time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-#[cfg(unix)]
-use std::{fs::Permissions, os::unix::fs::PermissionsExt};
+#[cfg(unix)] use std::{fs::Permissions, os::unix::fs::PermissionsExt};
 
-#[cfg(unix)]
-use libc::O_NOFOLLOW;
+#[cfg(unix)] use libc::O_NOFOLLOW;
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::Map;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
-#[cfg(windows)]
-use windows_sys::Win32::Storage::FileSystem;
+#[cfg(windows)] use windows_sys::Win32::Storage::FileSystem;
 
-#[cfg(test)]
-use crate::adapter::ExecutorError;
+#[cfg(test)] use crate::adapter::ExecutorError;
 use crate::{
 	adapter::{
 		AdapterFailure, AdapterFailureKind, ArtifactReference, ArtifactSink,
@@ -322,7 +315,8 @@ pub struct ResultFailure {
 	/// Process exit code.
 	pub exit_code: Option<i32>,
 	/// Whether the live runner can retry the unfinished phase before it commits a terminal result.
-	/// Checkpoint resume never retries an already committed result or repeats completed model work.
+	/// Checkpoint resume never retries an already committed result or repeats completed model
+	/// work.
 	pub retryable: bool,
 }
 
@@ -447,7 +441,8 @@ impl WorkspaceSnapshot {
 					&& digest
 						.bytes()
 						.all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-			}) || self.entries.len() > MAX_WORKSPACE_ENTRIES
+			})
+			|| self.entries.len() > MAX_WORKSPACE_ENTRIES
 			|| !self.entries.windows(2).all(|window| window[0].path < window[1].path)
 		{
 			return Err(RunnerError::new("workspace snapshot header or ordering is invalid"));
@@ -1209,7 +1204,8 @@ where
 					task_index,
 					acknowledged: acknowledged_tx,
 				})
-				.is_err() || !matches!(acknowledged_rx.recv(), Ok(Ok(())))
+				.is_err()
+				|| !matches!(acknowledged_rx.recv(), Ok(Ok(())))
 			{
 				break;
 			}
@@ -1223,11 +1219,10 @@ where
 			);
 
 			if match result.as_ref() {
-				Ok(cell) => {
+				Ok(cell) =>
 					subscription_limit_result(&cell.result)
 						|| retryable_evaluator_result(&cell.result)
-						|| aborts_paid_run(&cell.result)
-				},
+						|| aborts_paid_run(&cell.result),
 				Err(_) => true,
 			} {
 				cancelled.store(true, Ordering::Release);
@@ -1267,9 +1262,8 @@ where
 				match acknowledged_rx.recv() {
 					Ok(Ok(())) => Ok(()),
 					Ok(Err(message)) => Err(RunnerError::new(message)),
-					Err(_) => {
-						Err(RunnerError::new("pending evaluator checkpoint was not acknowledged"))
-					},
+					Err(_) =>
+						Err(RunnerError::new("pending evaluator checkpoint was not acknowledged")),
 				}
 			};
 			let attempt = execute_task_attempt(
@@ -1413,9 +1407,8 @@ where
 					checkpoint,
 					committed,
 				),
-			SelectedWorkerEvent::Completed(result) => {
-				self.handle_completed_event(*result, checkpoint, committed)
-			},
+			SelectedWorkerEvent::Completed(result) =>
+				self.handle_completed_event(*result, checkpoint, committed),
 		}
 	}
 
@@ -1981,12 +1974,10 @@ impl WorkspaceIntegrityFailure {
 	fn message(self) -> &'static str {
 		match self {
 			Self::Sealing => "post-invocation workspace sealing failed",
-			Self::EvidenceRetention => {
-				"post-invocation workspace evidence retention or cleanup failed"
-			},
-			Self::PostEvaluationIntegrity => {
-				"post-evaluation workspace integrity or cleanup failed"
-			},
+			Self::EvidenceRetention =>
+				"post-invocation workspace evidence retention or cleanup failed",
+			Self::PostEvaluationIntegrity =>
+				"post-evaluation workspace integrity or cleanup failed",
 			Self::PostEvaluationCleanup => "post-evaluation workspace cleanup failed",
 		}
 	}
@@ -2990,12 +2981,11 @@ fn run_class_shape_matches(
 ) -> bool {
 	match run_class {
 		RunClass::Calibration => true,
-		RunClass::Official => {
+		RunClass::Official =>
 			tasks.len() == OFFICIAL_TASK_COUNT
 				&& tasks.iter().map(|task| &task.task_id).collect::<BTreeSet<_>>().len()
 					== OFFICIAL_TASK_COUNT
-				&& models == MODEL_MATRIX
-		},
+				&& models == MODEL_MATRIX,
 	}
 }
 
@@ -3433,17 +3423,15 @@ fn finish_sealed_task_result(
 
 fn ensure_execution_directory(path: &Path) -> Result<(), WorkspaceError> {
 	match fs::symlink_metadata(path) {
-		Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
-			Err(WorkspaceError::new("task execution path contains a symlink or non-directory"))
-		},
+		Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() =>
+			Err(WorkspaceError::new("task execution path contains a symlink or non-directory")),
 		Ok(_) => Ok(()),
 		Err(error) if error.kind() == ErrorKind::NotFound => match fs::create_dir(path) {
 			Ok(()) => Ok(()),
 			Err(error) if error.kind() == ErrorKind::AlreadyExists => {
 				match fs::symlink_metadata(path) {
-					Ok(metadata) if !metadata.file_type().is_symlink() && metadata.is_dir() => {
-						Ok(())
-					},
+					Ok(metadata) if !metadata.file_type().is_symlink() && metadata.is_dir() =>
+						Ok(()),
 					Ok(_) => Err(WorkspaceError::new(
 						"task execution path contains a symlink or non-directory",
 					)),
@@ -3452,13 +3440,11 @@ fn ensure_execution_directory(path: &Path) -> Result<(), WorkspaceError> {
 					))),
 				}
 			},
-			Err(error) => {
-				Err(WorkspaceError::new(format!("cannot create task execution directory: {error}")))
-			},
+			Err(error) =>
+				Err(WorkspaceError::new(format!("cannot create task execution directory: {error}"))),
 		},
-		Err(error) => {
-			Err(WorkspaceError::new(format!("cannot inspect task execution directory: {error}")))
-		},
+		Err(error) =>
+			Err(WorkspaceError::new(format!("cannot inspect task execution directory: {error}"))),
 	}
 }
 
@@ -3788,7 +3774,8 @@ fn restore_checkpoint_results(
 						| (CapabilityValidationStatus::Unsupported, ResultStatus::Unsupported)
 						| (CapabilityValidationStatus::Unavailable, ResultStatus::Failed)
 				)
-			}) || result.content_hash()? != result.result_id.replacen("result_", "sha256:", 1)
+			})
+			|| result.content_hash()? != result.result_id.replacen("result_", "sha256:", 1)
 			|| committed.insert(index, result).is_some()
 		{
 			return Err(RunnerError::new(
@@ -4835,8 +4822,7 @@ mod tests {
 
 	use sha2::{Digest, Sha256};
 
-	#[cfg(unix)]
-	use crate::corpus_commitment::tests::RunnerProvenancePathFixture;
+	#[cfg(unix)] use crate::corpus_commitment::tests::RunnerProvenancePathFixture;
 	use crate::{
 		adapter::{
 			self, AdapterFailure, AdapterFailureKind, ArtifactReference, ArtifactSink,
@@ -4847,7 +4833,7 @@ mod tests {
 			ProbeStatus, SandboxPolicy,
 		},
 		benchmark_qualification::{self, CANDIDATE_QUALIFICATION_MODEL_MATRIX},
-		calibration_verification,
+		calibration_verification, candidate_catalog, capacity,
 		corpus_commitment::{self, RunClass},
 		model::{CapabilityManifest, MODEL_MATRIX},
 		normalization::{
@@ -4877,16 +4863,18 @@ mod tests {
 			ExternalEvaluatorBinding, NormalizedToolEvidence,
 		},
 	};
-	use crate::{candidate_catalog, capacity};
 
 	struct NeverExecutor;
+
 	struct UsageLimitExecutor(Arc<AtomicUsize>);
+
 	struct ConcurrentUsageLimitExecutor {
 		calls: Arc<AtomicUsize>,
 		barrier: Arc<std::sync::Barrier>,
 	}
 
 	struct MemorySink;
+
 	struct FailingSink;
 
 	struct TamperingSink {
@@ -4905,14 +4893,19 @@ mod tests {
 		delay_ms: u64,
 		panic_at: Option<usize>,
 	}
+
 	struct EvidenceExecutor;
+
 	struct FailureEvidenceExecutor {
 		timed_out: bool,
 	}
+
 	struct RetryThenSuccessExecutor {
 		calls: Arc<AtomicUsize>,
 	}
+
 	struct IncorrectExecutor(Arc<AtomicUsize>);
+
 	struct RecordingSink {
 		objects: Arc<Mutex<BTreeMap<String, Vec<u8>>>>,
 	}

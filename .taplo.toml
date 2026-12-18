@@ -1,5 +1,4 @@
 exclude = [
-	"**/Makefile.toml",
 	"*.bak",
 	"*.log",
 	"*.tsbuildinfo",
@@ -38,7 +37,6 @@ exclude = [
 	".yarn/**",
 	".zed",
 	".zed/**",
-	"Makefile.toml",
 	"__pycache__",
 	"__pycache__/**",
 	"benchmarks/hidden",
@@ -65,6 +63,12 @@ exclude = [
 	"yarn-debug.log*",
 	"yarn-error.log*",
 ]
+
+[[rule]]
+include = ["**/Makefile.toml"]
+
+[rule.formatting]
+reorder_arrays = false
 
 [formatting]
 align_comments       = true

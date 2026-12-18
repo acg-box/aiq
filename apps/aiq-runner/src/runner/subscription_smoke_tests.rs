@@ -21,8 +21,6 @@ use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::schedule::ScheduleConfig;
-use crate::schedule::ScheduleOccurrence;
 use crate::{
 	adapter::{
 		ArtifactSink, CodexAdapter, CodexExecutionConfig, CommandRequest, ExecutionCapture,
@@ -37,6 +35,7 @@ use crate::{
 		self, EvaluationOutcome, LocalDirectoryWorkspaceProvider, ResultStatus,
 		TaskExecutionContext, TaskResult, TaskWorkspaceProvider, TestArtifactSink, WorkspaceError,
 	},
+	schedule::{ScheduleConfig, ScheduleOccurrence},
 	task::{
 		DirectoryTaskSource, EvaluatorRuntime, TASK_SCHEMA_VERSION, TaskDefinition, TaskSource,
 		Visibility,

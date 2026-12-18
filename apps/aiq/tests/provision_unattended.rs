@@ -2,8 +2,8 @@
 
 #![cfg(unix)]
 
-use std::env;
 use std::{
+	env,
 	fs::{self, Permissions},
 	io::{ErrorKind, Read as _, Write as _},
 	net::TcpListener,
@@ -15,7 +15,6 @@ use std::{
 	time::{Duration, Instant},
 };
 
-use aiq as _;
 use clap as _;
 use hex as _;
 use jiff as _;
@@ -24,6 +23,8 @@ use serde as _;
 use serde_json::Value;
 use sha2 as _;
 use ureq as _;
+
+use aiq as _;
 
 static NEXT_FIXTURE: AtomicU64 = AtomicU64::new(0);
 

@@ -1,11 +1,6 @@
 //! Kernel-backed identities and directory-relative operations for protected paths.
 
-use std::ffi::OsStr;
-#[cfg(unix)]
-use std::fmt::{Debug, Formatter};
-use std::fs::File;
-use std::io::{self, ErrorKind};
-use std::path::PathBuf;
+#[cfg(unix)] use std::fmt::{Debug, Formatter};
 #[cfg(unix)]
 use std::{
 	ffi::CString,
@@ -19,15 +14,18 @@ use std::{
 		},
 	},
 };
+use std::{
+	ffi::OsStr,
+	fs::File,
+	io::{self, ErrorKind},
+	path::PathBuf,
+};
 
-#[cfg(target_vendor = "apple")]
-use libc::{RENAME_EXCL, RENAME_SWAP};
-#[cfg(target_os = "linux")]
-use libc::{AT_FDCWD, RENAME_EXCHANGE, RENAME_NOREPLACE};
-#[cfg(target_os = "linux")]
-use libc::SYS_renameat2;
+#[cfg(target_os = "linux")] use libc::SYS_renameat2;
+#[cfg(target_os = "linux")] use libc::{AT_FDCWD, RENAME_EXCHANGE, RENAME_NOREPLACE};
 #[cfg(unix)]
 use libc::{AT_REMOVEDIR, O_CLOEXEC, O_CREAT, O_DIRECTORY, O_EXCL, O_NOFOLLOW, O_RDONLY, O_RDWR};
+#[cfg(target_vendor = "apple")] use libc::{RENAME_EXCL, RENAME_SWAP};
 
 #[cfg(test)]
 thread_local! {

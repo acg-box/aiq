@@ -1,14 +1,13 @@
 //! Deterministic authoring boundary for a complete controlled corpus seal.
 
-use std::error::Error;
-use std::io::Read;
 #[cfg(unix)]
 use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::{
 	collections::{BTreeMap, BTreeSet},
 	env::consts::{ARCH, OS},
+	error::Error,
 	fs::{self, File, OpenOptions, Permissions},
-	io::Write as _,
+	io::{Read, Write as _},
 	path::{Path, PathBuf},
 	process::{self, Command},
 	sync::atomic::{AtomicU64, Ordering},
@@ -16,8 +15,7 @@ use std::{
 
 use clap::ValueEnum;
 use jiff::Timestamp;
-#[cfg(unix)]
-use libc::O_NOFOLLOW;
+#[cfg(unix)] use libc::O_NOFOLLOW;
 use serde::{Deserialize, Serialize};
 use serde_json::{self, Value};
 use sha2::{Digest as _, Sha256};
@@ -461,9 +459,11 @@ pub fn seal_corpus(options: &SealOptions) -> Result<String, Box<dyn Error>> {
 
 	let result = build_seal(options, &temporary).and_then(|canonical_sha256| {
 		File::open(&temporary)?.sync_all()?;
-		pinned_path::atomic_rename_no_replace(&temporary, &output).map_err(|error| -> Box<dyn Error> {
-			format!("cannot install create-new sealed directory: {error}").into()
-		})?;
+		pinned_path::atomic_rename_no_replace(&temporary, &output).map_err(
+			|error| -> Box<dyn Error> {
+				format!("cannot install create-new sealed directory: {error}").into()
+			},
+		)?;
 		File::open(&parent)?.sync_all()?;
 
 		Ok(canonical_sha256)
@@ -1900,9 +1900,8 @@ fn validate_catalog(
 	tasks: &mut [TaskDefinition],
 ) -> Result<(String, String), Box<dyn Error>> {
 	let (schema, id, version) = match kind {
-		CorpusKind::Core => {
-			(CANDIDATE_CATALOG_SCHEMA_VERSION, "aiq-core", CANDIDATE_TASK_SET_VERSION)
-		},
+		CorpusKind::Core =>
+			(CANDIDATE_CATALOG_SCHEMA_VERSION, "aiq-core", CANDIDATE_TASK_SET_VERSION),
 		CorpusKind::Contrast => ("aiq.contrast-corpus.v1", "aiq-core-contrast", "1.0.7"),
 	};
 
@@ -2061,14 +2060,12 @@ fn digest_source_paths(
 
 #[cfg(test)]
 mod tests {
-	#[cfg(unix)]
-	use std::os::unix::fs::PermissionsExt as _;
-	use std::slice;
+	#[cfg(unix)] use std::os::unix::fs::PermissionsExt as _;
 	use std::{
 		collections::BTreeSet,
 		env, fs,
 		path::{Path, PathBuf},
-		process,
+		process, slice,
 		sync::atomic::Ordering,
 	};
 
@@ -2309,14 +2306,12 @@ mod tests {
 				},
 				1 => changed["extra"] = serde_json::json!(true),
 				2 => changed["source"]["source_commit"] = serde_json::json!("f".repeat(40)),
-				3 => {
+				3 =>
 					changed["task_definition_sha256"] =
-						serde_json::json!(format!("sha256:{}", "f".repeat(64)))
-				},
-				4 => {
+						serde_json::json!(format!("sha256:{}", "f".repeat(64))),
+				4 =>
 					changed["catalog_entry_sha256"] =
-						serde_json::json!(format!("sha256:{}", "f".repeat(64)))
-				},
+						serde_json::json!(format!("sha256:{}", "f".repeat(64))),
 				5 => changed["verdict"] = serde_json::json!("rejected"),
 				6 => changed["task_version"] = serde_json::json!("1.0.7"),
 				7 => changed["schema_version"] = serde_json::json!("aiq.leakage-review.v3"),

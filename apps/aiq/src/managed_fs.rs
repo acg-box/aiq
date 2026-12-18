@@ -1,8 +1,7 @@
 //! Filesystem primitives for managed release and observation state.
 
 use std::{fs, path::Path};
-#[cfg(unix)]
-use std::{fs::Permissions, os::unix::fs::PermissionsExt as _};
+#[cfg(unix)] use std::{fs::Permissions, os::unix::fs::PermissionsExt as _};
 
 use serde::Deserialize;
 

@@ -2,7 +2,6 @@
 
 use std::{
 	collections::{BTreeMap, BTreeSet},
-	error::Error,
 	fmt::{self, Debug, Display},
 	fs, iter,
 	path::{Path, PathBuf},
@@ -17,16 +16,19 @@ use ureq::{
 	http::{Response, Uri, uri::PathAndQuery},
 };
 
-use crate::adapter::CapabilityValidationReport;
-use crate::adapter::PREFLIGHT_MARKER_ARTIFACT_KIND;
-use crate::adapter::PREFLIGHT_MARKER_BYTES;
-use crate::protocol::{CALIBRATION_RUN_PAYLOAD_TYPE, RUN_PAYLOAD_TYPE, TrustTier};
-use crate::runner::{self, MAX_RUN_JOBS};
 use crate::{
-	adapter::ArtifactReference,
-	protocol::{self, SubmissionEnvelope},
+	adapter::{
+		ArtifactReference, CapabilityValidationReport, PREFLIGHT_MARKER_ARTIFACT_KIND,
+		PREFLIGHT_MARKER_BYTES,
+	},
+	protocol::{
+		self, CALIBRATION_RUN_PAYLOAD_TYPE, RUN_PAYLOAD_TYPE, SubmissionEnvelope, TrustTier,
+	},
 	run_validation::{self, CalibrationValidationContext},
-	runner::{CalibrationRunRecord, MAX_EVALUATOR_RESULTS_BUNDLE_BYTES, RunRecord, TaskResult},
+	runner::{
+		self, CalibrationRunRecord, MAX_EVALUATOR_RESULTS_BUNDLE_BYTES, MAX_RUN_JOBS, RunRecord,
+		TaskResult,
+	},
 	speed_observation::{self, SpeedObservationBatch},
 	task::TaskDefinition,
 };
@@ -370,7 +372,7 @@ impl SubmissionError {
 	}
 }
 
-impl Error for SubmissionError {}
+impl std::error::Error for SubmissionError {}
 
 impl Display for SubmissionError {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1399,7 +1401,6 @@ mod tests {
 	use serde_json;
 	use sha2::{Digest, Sha256};
 
-	use crate::scoring;
 	use crate::{
 		adapter::{
 			self, ArtifactReference, ArtifactSink, AuthenticationProbe, CapabilityValidation,
@@ -1415,7 +1416,7 @@ mod tests {
 			ResultFailure, ResultStatus, ToolUsage,
 		},
 		schedule::{ScheduleConfig, ScheduleOccurrence},
-		scoring::{AIQ_CORE_TASK_IDENTITY_SHA256, AIQ_TASK_SET_VERSION},
+		scoring::{self, AIQ_CORE_TASK_IDENTITY_SHA256, AIQ_TASK_SET_VERSION},
 		submission::{
 			self, ArtifactUploadRequest, ArtifactUploadTransport, MAX_SUBMISSION_BYTES,
 			SecretToken, SubmissionOutcomeKind, SubmissionRequest, SubmissionTransport,

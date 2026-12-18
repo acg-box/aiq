@@ -1,9 +1,7 @@
 //! Durable preflight reuse and per-attempt run checkpoints.
 
-#[cfg(not(windows))]
-use std::fs::OpenOptions;
-#[cfg(unix)]
-use std::os::unix::fs::OpenOptionsExt as _;
+#[cfg(not(windows))] use std::fs::OpenOptions;
+#[cfg(unix)] use std::os::unix::fs::OpenOptionsExt as _;
 use std::{
 	collections::BTreeSet,
 	ffi::{OsStr, OsString},
@@ -838,12 +836,10 @@ pub fn checkpoint_declares_paid_work_recovery(path: &Path) -> Result<bool, Resum
 	}
 
 	Ok(match schema {
-		Some(CHECKPOINT_SCHEMA_VERSION) => {
-			value.get("subscription_backpressure").is_some_and(serde_json::Value::is_object)
-		},
-		Some(PREVIOUS_CHECKPOINT_SCHEMA_VERSION) => {
-			value.get("subscription_backpressure").is_some_and(serde_json::Value::is_object)
-		},
+		Some(CHECKPOINT_SCHEMA_VERSION) =>
+			value.get("subscription_backpressure").is_some_and(serde_json::Value::is_object),
+		Some(PREVIOUS_CHECKPOINT_SCHEMA_VERSION) =>
+			value.get("subscription_backpressure").is_some_and(serde_json::Value::is_object),
 		Some(LEGACY_CHECKPOINT_SCHEMA_VERSION) => results.is_some_and(|results| {
 			results.iter().any(|result| {
 				result
@@ -1364,7 +1360,7 @@ fn validate_preflight_attempt_report(
 		)
 		.map_err(|error| ResumeError::new(error.to_string()))?;
 		let shape_is_valid = match entry.probe.status {
-			ConfigurationProbeStatus::Available => {
+			ConfigurationProbeStatus::Available =>
 				entry.status == CapabilityValidationStatus::Available
 					&& entry.probe.result_digest.is_some()
 					&& entry.probe.result_preview.is_some()
@@ -1374,9 +1370,10 @@ fn validate_preflight_attempt_report(
 						.artifacts
 						.iter()
 						.filter(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND)
-						.count() == 1 && entry.probe.artifacts.iter().any(valid_preflight_marker_reference)
-			},
-			ConfigurationProbeStatus::ObservedUnsupported => {
+						.count()
+						== 1
+					&& entry.probe.artifacts.iter().any(valid_preflight_marker_reference),
+			ConfigurationProbeStatus::ObservedUnsupported =>
 				entry.status == CapabilityValidationStatus::Unsupported
 					&& entry.probe.result_digest.is_none()
 					&& entry.probe.result_preview.is_none()
@@ -1385,9 +1382,8 @@ fn validate_preflight_attempt_report(
 						.probe
 						.artifacts
 						.iter()
-						.any(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND)
-			},
-			ConfigurationProbeStatus::Failed => {
+						.any(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND),
+			ConfigurationProbeStatus::Failed =>
 				entry.status == CapabilityValidationStatus::Unavailable
 					&& entry.probe.result_digest.is_none()
 					&& entry.probe.result_preview.is_none()
@@ -1396,8 +1392,7 @@ fn validate_preflight_attempt_report(
 						.probe
 						.artifacts
 						.iter()
-						.any(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND)
-			},
+						.any(|artifact| artifact.kind == PREFLIGHT_MARKER_ARTIFACT_KIND),
 		};
 
 		if !shape_is_valid
@@ -1422,7 +1417,8 @@ fn valid_preflight_marker_reference(artifact: &ArtifactReference) -> bool {
 				"aiq-artifact://sha256/{}/{}",
 				PREFLIGHT_MARKER_SHA256.trim_start_matches("sha256:"),
 				PREFLIGHT_MARKER_ARTIFACT_KIND
-			) && artifact.bytes == PREFLIGHT_MARKER_BYTES.len() as u64
+			)
+		&& artifact.bytes == PREFLIGHT_MARKER_BYTES.len() as u64
 }
 
 fn read_json<T>(path: &Path, label: &str) -> Result<T, ResumeError>
@@ -1438,10 +1434,8 @@ where
 
 #[cfg(test)]
 mod tests {
-	#[cfg(unix)]
-	use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
-	#[cfg(windows)]
-	use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
+	#[cfg(unix)] use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
+	#[cfg(windows)] use std::os::windows::ffi::{OsStrExt as _, OsStringExt as _};
 	use std::{env, fs, process};
 
 	use sha2::{Digest, Sha256};

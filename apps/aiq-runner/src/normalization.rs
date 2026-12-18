@@ -11,20 +11,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::calibration_verification;
-use crate::calibration_verification::ApiEquivalentPricingModel;
-use crate::calibration_verification::CalibrationEfficiencyAggregate;
-use crate::calibration_verification::CalibrationResultEfficiency;
-use crate::runner::{self, MAX_RUN_JOBS};
 use crate::{
 	adapter::ArtifactReference,
+	calibration_verification::{
+		self, ApiEquivalentPricingModel, CalibrationEfficiencyAggregate,
+		CalibrationResultEfficiency,
+	},
 	corpus_commitment::{self, RunClass, RunProvenanceCommitment},
 	model::{MODEL_MATRIX, ModelConfig, ModelFamily, ReasoningEffort},
 	protocol::{self, NodeIdentity, ResultProvenance},
 	run_validation,
 	runner::{
-		EvaluationOutcome, FailureKind, Latency, ResultFailure, ResultStatus, RunRecord,
-		TaskResult, ToolUsage,
+		self, EvaluationOutcome, FailureKind, Latency, MAX_RUN_JOBS, ResultFailure, ResultStatus,
+		RunRecord, TaskResult, ToolUsage,
 	},
 	scoring::{
 		self, AIQ_BENCHMARK_VERSION, AIQ_TASK_SET_ID, AIQ_TASK_SET_VERSION, ScoreContext,
@@ -511,7 +510,8 @@ impl VerifierAttestationV2 {
 					VerificationPolicy::SyntheticTest
 				} else {
 					VerificationPolicy::Production
-				} || !valid_verification_outcome(self.synthetic, self.policy, self.replay_status)
+				}
+			|| !valid_verification_outcome(self.synthetic, self.policy, self.replay_status)
 			|| self.observed_unix_ms > MAX_JCS_SAFE_INTEGER
 		{
 			return Err(NormalizationError::new("attestation bindings are invalid"));
@@ -1154,24 +1154,18 @@ fn validate_score_report(
 		ScoreTier::Official
 			if supplied.coverage.valid_tasks != NORMALIZED_TASK_COUNT
 				|| supplied.score.is_none() =>
-		{
-			Err(NormalizationError::new("official score tier is inconsistent"))
-		},
+			Err(NormalizationError::new("official score tier is inconsistent")),
 		ScoreTier::SyntheticComplete
 			if supplied.coverage.valid_tasks != NORMALIZED_TASK_COUNT
 				|| supplied.score.is_some()
 				|| supplied.quality_score.is_none()
 				|| supplied.ranking_eligible =>
-		{
-			Err(NormalizationError::new("synthetic-complete score tier is inconsistent"))
-		},
+			Err(NormalizationError::new("synthetic-complete score tier is inconsistent")),
 		ScoreTier::NotApplicable
 			if supplied.coverage.not_applicable_tasks != NORMALIZED_TASK_COUNT
 				|| supplied.score.is_some()
 				|| supplied.quality_score.is_some() =>
-		{
-			Err(NormalizationError::new("not-applicable score tier is inconsistent"))
-		},
+			Err(NormalizationError::new("not-applicable score tier is inconsistent")),
 		_ => Ok(()),
 	}
 }
@@ -1182,15 +1176,14 @@ fn validate_finite_numbers(report: &ScoreReport) -> Result<(), NormalizationErro
 
 	fn walk(value: &Value) -> bool {
 		match value {
-			serde_json::Value::Number(number) => {
+			Value::Number(number) =>
 				number.as_f64().is_some_and(f64::is_finite)
 					&& number.as_u64().is_none_or(|value| value <= MAX_JCS_SAFE_INTEGER)
 					&& number
 						.as_i64()
-						.is_none_or(|value| value.unsigned_abs() <= MAX_JCS_SAFE_INTEGER)
-			},
-			serde_json::Value::Array(values) => values.iter().all(walk),
-			serde_json::Value::Object(values) => values.values().all(walk),
+						.is_none_or(|value| value.unsigned_abs() <= MAX_JCS_SAFE_INTEGER),
+			Value::Array(values) => values.iter().all(walk),
+			Value::Object(values) => values.values().all(walk),
 			_ => true,
 		}
 	}
@@ -1222,33 +1215,24 @@ fn map_outcome(
 	}
 
 	match (result.status, result.evaluation, result.failure.as_ref().map(|value| value.kind)) {
-		(ResultStatus::Completed, EvaluationOutcome::Correct, None) => {
-			Ok((NormalizedOutcome::Correct, None))
-		},
-		(ResultStatus::Completed, EvaluationOutcome::Partial, None) => {
-			Ok((NormalizedOutcome::Partial, None))
-		},
-		(ResultStatus::Completed, EvaluationOutcome::Incorrect, None) => {
-			Ok((NormalizedOutcome::Incorrect, Some(FailureResponsibility::Agent)))
-		},
-		(ResultStatus::Failed, _, Some(FailureKind::Timeout)) => {
-			Ok((NormalizedOutcome::Timeout, Some(FailureResponsibility::Timeout)))
-		},
-		(ResultStatus::Failed, _, Some(FailureKind::BudgetExceeded)) => {
-			Ok((NormalizedOutcome::BudgetExhausted, Some(FailureResponsibility::Budget)))
-		},
-		(ResultStatus::Failed, _, Some(FailureKind::UnsupportedModel)) => {
-			Ok((NormalizedOutcome::ToolFailure, Some(FailureResponsibility::Model)))
-		},
-		(ResultStatus::Failed, _, Some(FailureKind::NonZeroExit)) => {
-			Ok((NormalizedOutcome::ToolFailure, Some(FailureResponsibility::Tool)))
-		},
-		(ResultStatus::Failed, _, Some(FailureKind::MissingResponse)) => {
-			Ok((NormalizedOutcome::WrongArtifact, Some(FailureResponsibility::WrongArtifact)))
-		},
-		(ResultStatus::Failed, _, Some(FailureKind::OutputTruncated)) => {
-			Ok((NormalizedOutcome::PolicyFailure, Some(FailureResponsibility::WrongArtifact)))
-		},
+		(ResultStatus::Completed, EvaluationOutcome::Correct, None) =>
+			Ok((NormalizedOutcome::Correct, None)),
+		(ResultStatus::Completed, EvaluationOutcome::Partial, None) =>
+			Ok((NormalizedOutcome::Partial, None)),
+		(ResultStatus::Completed, EvaluationOutcome::Incorrect, None) =>
+			Ok((NormalizedOutcome::Incorrect, Some(FailureResponsibility::Agent))),
+		(ResultStatus::Failed, _, Some(FailureKind::Timeout)) =>
+			Ok((NormalizedOutcome::Timeout, Some(FailureResponsibility::Timeout))),
+		(ResultStatus::Failed, _, Some(FailureKind::BudgetExceeded)) =>
+			Ok((NormalizedOutcome::BudgetExhausted, Some(FailureResponsibility::Budget))),
+		(ResultStatus::Failed, _, Some(FailureKind::UnsupportedModel)) =>
+			Ok((NormalizedOutcome::ToolFailure, Some(FailureResponsibility::Model))),
+		(ResultStatus::Failed, _, Some(FailureKind::NonZeroExit)) =>
+			Ok((NormalizedOutcome::ToolFailure, Some(FailureResponsibility::Tool))),
+		(ResultStatus::Failed, _, Some(FailureKind::MissingResponse)) =>
+			Ok((NormalizedOutcome::WrongArtifact, Some(FailureResponsibility::WrongArtifact))),
+		(ResultStatus::Failed, _, Some(FailureKind::OutputTruncated)) =>
+			Ok((NormalizedOutcome::PolicyFailure, Some(FailureResponsibility::WrongArtifact))),
 		(
 			ResultStatus::Failed,
 			_,
@@ -1259,9 +1243,8 @@ fn map_outcome(
 				| FailureKind::MissingEvaluator,
 			),
 		)
-		| (ResultStatus::Unevaluated, _, Some(FailureKind::MissingEvaluator)) => {
-			Ok((NormalizedOutcome::Invalid, Some(FailureResponsibility::BenchmarkInfrastructure)))
-		},
+		| (ResultStatus::Unevaluated, _, Some(FailureKind::MissingEvaluator)) =>
+			Ok((NormalizedOutcome::Invalid, Some(FailureResponsibility::BenchmarkInfrastructure))),
 		(
 			ResultStatus::Failed,
 			_,
@@ -1272,9 +1255,8 @@ fn map_outcome(
 				| FailureKind::CapabilityValidationFailed,
 			),
 		) => Ok((NormalizedOutcome::Invalid, Some(FailureResponsibility::Platform))),
-		(ResultStatus::Unsupported, _, Some(FailureKind::CapabilityUnavailable)) => {
-			Err(NormalizationError::new("partial capability failure cannot map to not_applicable"))
-		},
+		(ResultStatus::Unsupported, _, Some(FailureKind::CapabilityUnavailable)) =>
+			Err(NormalizationError::new("partial capability failure cannot map to not_applicable")),
 		_ => Err(NormalizationError::new("source result has no lossless outcome mapping")),
 	}
 }
@@ -1370,9 +1352,9 @@ mod tests {
 
 	use ed25519_dalek::Signer as _;
 
-	use crate::calibration_verification;
 	use crate::{
 		adapter::ArtifactReference,
+		calibration_verification,
 		corpus_commitment::{self, RunClass},
 		model::MODEL_MATRIX,
 		normalization::{
