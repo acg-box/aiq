@@ -8,7 +8,7 @@ skip_core_tasks      = true
 
 [tasks.check]
 clear        = true
-dependencies = ["check-database", "check-studies", "typecheck", "lint", "test"]
+dependencies = ["check-database", "check-studies", "typecheck", "lint", "fmt", "test"]
 
 [tasks.check-database]
 args    = ["scripts/check-database-schema.ts"]
@@ -23,7 +23,7 @@ args    = ["scripts/check-studies.ts"]
 command = "node"
 
 [tasks.typecheck]
-args    = ["run", "check"]
+args    = ["run", "typecheck"]
 command = "npm"
 
 # Build
@@ -54,7 +54,7 @@ args    = ["-c", "git ls-files -z -- '*.toml' | xargs -0 taplo fmt"]
 command = "sh"
 
 [tasks.fmt-typescript]
-args    = ["run", "format:fix"]
+args    = ["run", "fmt"]
 command = "npm"
 
 # Lint
@@ -62,10 +62,7 @@ command = "npm"
 [tasks.lint]
 dependencies = ["lint-rust", "lint-typescript", "lint-vstyle"]
 
-[tasks.lint-fix]
-dependencies = ["lint-fix-rust", "lint-fix-typescript", "lint-fix-vstyle"]
-
-[tasks.lint-fix-rust]
+[tasks.lint-rust]
 args = [
 	"clippy",
 	"--fix",
@@ -80,24 +77,21 @@ args = [
 ]
 command = "cargo"
 
-[tasks.lint-fix-typescript]
-args    = ["run", "lint", "--", "--fix"]
-command = "npm"
-
-[tasks.lint-fix-vstyle]
-args    = ["--locked", "vstyle", "tune", "--language", "rust", "--workspace", "--all-features", "--strict"]
-command = "cargo"
-
-[tasks.lint-rust]
-args    = ["clippy", "--locked", "--all-features", "--all-targets", "--workspace", "--", "-D", "warnings"]
-command = "cargo"
-
 [tasks.lint-typescript]
 args    = ["run", "lint"]
 command = "npm"
 
 [tasks.lint-vstyle]
-args    = ["--locked", "vstyle", "curate", "--language", "rust", "--workspace", "--all-features", "--strict"]
+args = [
+	"--locked",
+	"vstyle",
+	"tune",
+	"--language",
+	"rust",
+	"--workspace",
+	"--all-features",
+	"--strict",
+]
 command = "cargo"
 
 # List
@@ -248,7 +242,7 @@ dependencies = ["build-real-codex-host-probe"]
 
 [tasks.verify]
 clear = true
-# `check` owns the complete read-only source gate. `test-browser` owns the Web
+# `check` owns source fixes and tests. `test-browser` owns the Web
 # build and browser integration boundary. Native release builds and production
 # checks remain separate operator-controlled contracts.
 dependencies = ["check", "test-browser"]
