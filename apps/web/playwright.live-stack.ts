@@ -28,6 +28,7 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${applicationPort}`,
     browserName: 'chromium',
+    channel: 'chromium',
     viewport: { width: 390, height: 844 },
   },
   webServer: [

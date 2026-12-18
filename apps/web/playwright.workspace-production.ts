@@ -17,6 +17,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     navigationTimeout: 60_000,
     browserName: 'chromium',
+    channel: 'chromium',
   },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },

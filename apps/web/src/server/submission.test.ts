@@ -702,7 +702,12 @@ void describe('shared result-package contract', () => {
     const mutations: ReadonlyArray<
       readonly [string, (item: Record<string, unknown>, bank: Record<string, unknown>) => void]
     > = [
-      ['missing item field', (item) => void delete item.mean_item_information],
+      [
+        'missing item field',
+        (item) => {
+          delete item.mean_item_information;
+        },
+      ],
       ['unknown item field', (item) => void (item.unexpected = true)],
       ['wrong task identity', (item) => void (item.task_id = 'coding-08')],
       ['wrong task version', (item) => void (item.task_version = '1.0.6')],
@@ -753,8 +758,9 @@ void describe('shared result-package contract', () => {
       (candidate) => void ((candidate.payload as Record<string, unknown>).results = []),
       (candidate) =>
         void ((candidate.payload as Record<string, unknown>).execution_concurrency = 0),
-      (candidate) =>
-        void delete (candidate.payload as Record<string, unknown>).execution_concurrency,
+      (candidate) => {
+        delete (candidate.payload as Record<string, unknown>).execution_concurrency;
+      },
       (candidate) =>
         void ((
           (candidate.payload as Record<string, unknown>).capability_validation as Record<

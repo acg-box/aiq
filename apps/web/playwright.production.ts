@@ -20,6 +20,7 @@ export default defineConfig({
   use: {
     baseURL: productionOrigin,
     browserName: 'chromium',
+    channel: 'chromium',
     navigationTimeout: 60_000,
     serviceWorkers: 'block',
     trace: 'retain-on-failure',

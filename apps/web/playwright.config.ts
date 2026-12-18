@@ -23,6 +23,7 @@ export default defineConfig({
       name: 'desktop-chromium',
       use: {
         browserName: 'chromium',
+        channel: 'chromium',
         viewport: { width: 1_440, height: 900 },
       },
     },
@@ -30,6 +31,7 @@ export default defineConfig({
       name: 'mobile-chromium',
       use: {
         browserName: 'chromium',
+        channel: 'chromium',
         viewport: { width: 390, height: 844 },
       },
     },
