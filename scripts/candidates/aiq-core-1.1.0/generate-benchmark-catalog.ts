@@ -37,8 +37,6 @@ const PREDECESSOR_CATALOG_ENTRY_BINDINGS_SHA256 =
   'sha256:04ec64d2250351cb861c9fdb10b9b1e2b2deef6eeb62df5d256579d564da0254' as const;
 const PREDECESSOR_PUBLIC_CONTRACT_PROJECTION_SHA256 =
   'sha256:0a374048519db653e99f3bef5eb691cc7a5c1923aa2c21640ebbcf70aa321df5' as const;
-const PREDECESSOR_EVALUATOR_FIXTURE_TOOL_SHA256 =
-  'sha256:77d35f389f664b960ac837d687a3e8b31e9b1f8efc3dd5712b2c1512e96f8837' as const;
 const CANDIDATE_5_CATALOG_ENTRY_BINDINGS_SHA256 =
   'sha256:c37b87e8458209826164c48e74d0292c426be9b0c60dc18e664253a22bc7a95c' as const;
 const BRIDGE_PREDECESSOR_CANDIDATE_ID = 'aiq-core/1.1.0-candidate.6' as const;
@@ -2351,38 +2349,13 @@ export function buildCatalogFrom(manifest: CandidateDecisionManifest): JsonObjec
       throw new Error('Candidate.20 public task semantics drift from candidate.18.');
     }
   }
-  const publicContractProjection = tasks.map((task, index) => ({
-    task_facing: taskFacingProjections[index],
-    response_contract: (() => {
-      const design = jsonObject(
-        jsonObject(task, `task ${String(index)}`).design_revision,
-        `task ${String(index)} design revision`,
-      );
-      return (
-        design.candidate_20_response_contract ??
-        jsonObject(design.candidate_5_contract, `task ${String(index)} candidate.5 contract`)
-          .response_contract
-      );
-    })(),
-  }));
-  const evaluatorFixtureToolProjection = tasks.map((taskValue, index) => {
+  // Validate the candidate contracts before we check the catalog bindings.
+  for (const [index, taskValue] of tasks.entries()) {
     const task = jsonObject(taskValue, `task ${String(index)}`);
-    return {
-      task_id: task.task_id,
-      allowed_tools: task.allowed_tools,
-      evaluator: task.evaluator,
-      fixture_profile: jsonObject(task.input_contract, `task ${String(index)} input contract`)
-        .fixture_profile,
-      candidate_5_contract: jsonObject(
-        jsonObject(task.design_revision, `task ${String(index)} design revision`)
-          .candidate_5_contract,
-        `task ${String(index)} candidate.5 contract`,
-      ),
-    };
-  });
-  void publicContractProjection;
-  void evaluatorFixtureToolProjection;
-  void PREDECESSOR_EVALUATOR_FIXTURE_TOOL_SHA256;
+    const design = jsonObject(task.design_revision, `task ${String(index)} design revision`);
+    jsonObject(design.candidate_5_contract, `task ${String(index)} candidate.5 contract`);
+    jsonObject(task.input_contract, `task ${String(index)} input contract`);
+  }
   if (
     digestValue(
       manifest.decisions.map((decision) => ({

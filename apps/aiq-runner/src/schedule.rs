@@ -18,7 +18,7 @@ use crate::{
 /// Schedule configuration schema version.
 pub const SCHEDULE_SCHEMA_VERSION: &str = "aiq.schedule.v1";
 /// Reviewed IANA Time Zone Database release embedded in every runner build.
-pub const EMBEDDED_TZDB_VERSION: &str = "2026e";
+pub const EMBEDDED_TZDB_VERSION: &str = "2026f";
 
 /// A twice-daily local schedule.
 #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
@@ -320,7 +320,7 @@ fn validate_timezone(value: &str) -> Result<(), ScheduleError> {
 }
 
 fn validate_embedded_tzdb() -> Result<(), ScheduleError> {
-	if VERSION != Some(EMBEDDED_TZDB_VERSION) {
+	if VERSION != EMBEDDED_TZDB_VERSION {
 		return Err(ScheduleError::new(
 			"embedded IANA database version does not match the reviewed runner version",
 		));
@@ -349,7 +349,7 @@ fn resolve_scheduled_unix_ms(slot: &ScheduleSlot) -> Result<u64, ScheduleError> 
 		.map_err(|_| ScheduleError::new("local date or schedule time is invalid"))?;
 	let timezone = TimeZone::get(&slot.timezone)
 		.map_err(|_| ScheduleError::new("timezone is not present in the embedded IANA database"))?;
-	let instant = timezone.to_ambiguous_zoned(local).unambiguous().map_err(|_| {
+	let instant = timezone.to_ambiguous_zoned_datetime(local).unambiguous().map_err(|_| {
 		ScheduleError::new(
 			"schedule local time is ambiguous or does not exist in the selected timezone",
 		)
@@ -487,7 +487,7 @@ mod tests {
 		assert_eq!(schedule.day_local_time, "15:00");
 		assert_eq!(schedule.night_local_time, "03:00");
 		assert!(schedule.validate().is_ok());
-		assert_eq!(jiff_tzdb::VERSION, Some(schedule::EMBEDDED_TZDB_VERSION));
+		assert_eq!(jiff_tzdb::VERSION, schedule::EMBEDDED_TZDB_VERSION);
 	}
 
 	#[test]
@@ -511,7 +511,7 @@ mod tests {
 	}
 
 	#[test]
-	fn schedule_uses_reviewed_2026e_future_rules() {
+	fn schedule_uses_reviewed_2026f_future_rules() {
 		let edmonton =
 			ScheduleConfig { timezone: "America/Edmonton".to_owned(), ..ScheduleConfig::default() }
 				.slot("2027-01-15", ScheduleOccurrence::Day)
@@ -526,7 +526,12 @@ mod tests {
 			ScheduleConfig { timezone: "America/Winnipeg".to_owned(), ..ScheduleConfig::default() }
 				.slot("2027-01-15", ScheduleOccurrence::Day)
 				.expect("Manitoba permanent UTC-05 rule");
+		let havana =
+			ScheduleConfig { timezone: "America/Havana".to_owned(), ..ScheduleConfig::default() }
+				.slot("2027-01-15", ScheduleOccurrence::Day)
+				.expect("Cuba keeps UTC-04 through the winter of 2026–27");
 
+		assert_eq!(havana.scheduled_unix_ms().expect("Havana slot"), 1_800_039_600_000);
 		assert_eq!(edmonton.scheduled_unix_ms().expect("Edmonton slot"), 1_800_046_800_000);
 		assert_eq!(casablanca.scheduled_unix_ms().expect("Casablanca slot"), 1_792_076_400_000);
 		assert_eq!(winnipeg.scheduled_unix_ms().expect("Winnipeg slot"), 1_800_043_200_000);
